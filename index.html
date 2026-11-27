@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Flat 601 Gini Sanskruti — Interactive 3D Architectural Walkthrough | Zenith Living Decor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- Top Header Bar -->
+      <header class="hud-topbar">
+        <div class="brand-block">
+          <div class="brand-badge">ZENITH</div>
+          <div>
+            <h1>Flat 601 · Gini Sanskruti</h1>
+            <p class="subtitle" id="active-room-subtitle">Mr. Sadanand Gore Residence · Interactive 3D Walkthrough</p>
+          </div>
+        </div>
+
+        <div class="view-switcher" role="group" aria-label="Camera View Modes">
+          <button class="pill-btn active" data-view="firstperson" title="First-Person Walkthrough (WASD + Mouse)">
+            <span>Walkthrough</span>
+          </button>
+          <button class="pill-btn" data-view="dollhouse" title="3D Architectural Cutaway">
+            <span>3D Dollhouse</span>
+          </button>
+          <button class="pill-btn" data-view="overhead" title="Top-Down Architectural Floor Plan">
+            <span>Floor Plan</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-pill" id="btn-tour" title="Start/Stop Guided Room Tour">
+            <span class="dot"></span> Guided Tour
+          </button>
+          <button class="icon-pill" id="btn-audit" title="Architectural Analysis, Assumptions & Inconsistencies">
+            Audit & Brief
+          </button>
+          <button class="icon-pill mobile-toggle" id="btn-panel-toggle" title="Toggle Design Controls">
+            Design Options
+          </button>
+        </div>
+      </header>
+
+      <!-- Room Selector Strip -->
+      <nav class="room-bar" id="room-bar" aria-label="Room Navigation"></nav>
+
+      <!-- Right Design Studio Drawer -->
+      <aside class="design-drawer" id="design-drawer">
+        <div class="drawer-section">
+          <div class="section-label">Interior Design Theme</div>
+          <div class="theme-list" id="theme-list"></div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="section-label">Client Consultation Decisions</div>
+          <div class="toggle-group">
+            <div class="toggle-row">
+              <span>Master Leakage Wall</span>
+              <div class="seg-control" id="ctrl-master-wall">
+                <button class="seg active" data-val="bronze_mirror">Bronze Mirror</button>
+                <button class="seg" data-val="photo_wall">Photo Frames</button>
+              </div>
+            </div>
+            <div class="toggle-row">
+              <span>Living Media Option</span>
+              <div class="seg-control" id="ctrl-living-media">
+                <button class="seg active" data-val="tv">Smart TV</button>
+                <button class="seg" data-val="projector">Projector</button>
+              </div>
+            </div>
+            <div class="toggle-row">
+              <span>Hall Partition</span>
+              <div class="seg-control" id="ctrl-partition">
+                <button class="seg active" data-val="cnc_jali">CNC Jali</button>
+                <button class="seg" data-val="open">Open Flow</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="section-label">Natural & Indirect Lighting</div>
+          <div class="seg-control full" id="ctrl-lighting">
+            <button class="seg active" data-val="warm_daylight">Daylight</button>
+            <button class="seg" data-val="golden_hour">Sunset</button>
+            <button class="seg" data-val="evening_warm">3000K Foot Lights</button>
+          </div>
+        </div>
+
+        <div class="drawer-section room-info-card" id="room-info-card">
+          <div class="section-label">Active Space</div>
+          <h3 id="info-room-name">Living Room</h3>
+          <div class="info-metrics" id="info-room-metrics">3.27m × 3.39m · 11.1 m²</div>
+          <p id="info-room-notes">3-seater sofa in 2.64 m wallpaper bay...</p>
+        </div>
+      </aside>
+
+      <!-- Bottom-Left Live 2D Architectural Mini-Map -->
+      <div class="minimap-card" id="minimap-card">
+        <div class="minimap-header">
+          <span>2D Plan · Click to Teleport</span>
+          <span class="unit-tag">meters</span>
+        </div>
+        <canvas id="minimap-canvas" width="240" height="260"></canvas>
+      </div>
+
+      <!-- Bottom Controls Hint -->
+      <div class="controls-hint" id="controls-hint">
+        <span><strong>WASD / Arrows</strong> Move</span>
+        <span><strong>Drag / Click</strong> Look</span>
+        <span><strong>R</strong> Reset</span>
+        <span><strong>1-3</strong> Views</span>
+      </div>
+
+      <!-- Mobile Dual Touch Controls (auto-shown on touch devices or toggle) -->
+      <div class="touch-controls" id="touch-controls">
+        <div class="joystick-zone" id="joystick-move">
+          <div class="joystick-base">
+            <div class="joystick-knob" id="joystick-knob"></div>
+          </div>
+          <span class="touch-label">MOVE</span>
+        </div>
+        <div class="touch-look-hint" id="touch-look-pad">
+          <span>DRAG TO LOOK</span>
+        </div>
+      </div>
+
+      <!-- Architectural Audit & Assumptions Modal -->
+      <div class="modal-backdrop hidden" id="audit-modal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div>
+              <h2>Architectural Analysis, Assumptions & Audit</h2>
+              <p>Reconciling Builder Plan (Flat 601), CAD Layout A0.1 & Client WhatsApp Requirements</p>
+            </div>
+            <button class="close-btn" id="btn-close-audit" aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body" id="audit-modal-body"></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

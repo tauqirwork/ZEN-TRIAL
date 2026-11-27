@@ -1,0 +1,19 @@
+{
+  "name": "gini-sanskruti-601-3d-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D Architectural Visualization for Flat 601, Gini Sanskruti Society (Mr. Sadanand Gore) — Zenith Living Decor",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "validate": "node scripts/validate-layout.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.3"
+  }
+}

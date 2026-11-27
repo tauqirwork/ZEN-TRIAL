@@ -1,0 +1,389 @@
+{
+  "metadata": {
+    "projectName": "Mr. Sadanand Gore Residence — Flat 601",
+    "society": "Gini Sanskruti Society, Handewadi Rd, Hadapsar, Pune 411028",
+    "architect": "Zenith Civic LLP / Zenith Living Decor",
+    "drawingRef": "Mr.Sadanand_Gini_Sanskruti_261123_Layout (Sheet A0.1, Issue 23.11.26)",
+    "unit": "meters",
+    "totalInteriorAreaM2": 82.4,
+    "totalTerraceAreaM2": 19.6,
+    "coordinateSystem": {
+      "origin": "Top-left exterior bounding corner of Sheet A0.1 (x=0 at Kids Terrace bay apex, z=0 at Master Bedroom north-sheet exterior wall)",
+      "xAxis": "Left to Right on Sheet A0.1 (+X)",
+      "yAxis": "Vertical Elevation (+Y)",
+      "zAxis": "Top to Bottom on Sheet A0.1 (+Z)"
+    }
+  },
+  "assumptions": [
+    {
+      "id": "A1",
+      "parameter": "Floor-to-ceiling clear height",
+      "assumedValue": "2.90 m (structural slab soffit 3.00 m, false ceiling drop 0.10 m)",
+      "reason": "Sheet A0.1 and builder plan provide 2D plan dimensions only; no section/elevation height is annotated."
+    },
+    {
+      "id": "A2",
+      "parameter": "Door heights",
+      "assumedValue": "2.15 m standard internal/entrance doors; 2.20 m French terrace double doors",
+      "reason": "Derived visually from WA0010.jpg & WA0011.jpg French door proportions and standard Pune residential RCC frame heights."
+    },
+    {
+      "id": "A3",
+      "parameter": "Window sill and head heights",
+      "assumedValue": "Master Bedroom window seat sill 0.50 m (head 2.20 m); Dining window sill 0.75 m (head 2.20 m); Bathroom ventilators sill 1.50 m (head 2.15 m); Kitchen window sill 1.05 m (head 2.20 m)",
+      "reason": "Sill heights are not printed on A0.1; Master Bedroom sill matches window-seating height (~1.5 ft / 0.48 m) in WA0006.jpg."
+    },
+    {
+      "id": "A4",
+      "parameter": "Terrace & Dry Balcony parapet wall height",
+      "assumedValue": "1.05 m masonry/concrete parapet (with open/railing zone above)",
+      "reason": "Standard residential safety parapet height matching WA0010.jpg & WA0011.jpg balcony rail sightlines."
+    },
+    {
+      "id": "A5",
+      "parameter": "CAD metric-to-imperial scale convention",
+      "assumedValue": "CAD sheet A0.1 uses 25 mm = 1 inch (300 mm = 1 ft), e.g., 600 mm [2'], 1800 mm [6'], 3010 mm [10'-0.5\"]",
+      "reason": "Verified directly across all paired mm / ft-in annotations on Sheet A0.1."
+    },
+    {
+      "id": "A6",
+      "parameter": "Master Bedroom leakage-wall Adult Work Table placement",
+      "assumedValue": "Placed at x:[3.72, 4.82], z:[3.82, 4.38] with a 5 cm damp-proof wall standoff",
+      "reason": "Client requested an adult work table in Master Bedroom and a full-length bronze mirror / photo panel wall along the empty water-leakage side."
+    }
+  ],
+  "architecturalInconsistencies": [
+    {
+      "id": "INC-01",
+      "severity": "high",
+      "title": "Master Bedroom Width: Builder Plan (11'0\") vs CAD A0.1 (14'0\")",
+      "description": "Builder brochure (IMG-20261128-WA0012.jpg) lists Master Bedroom as 11'0\" x 14'0\" (3.35 m x 4.27 m). However, CAD layout A0.1 explicitly dimensions the clear width as 600 + 3010 + 600 = 4210 mm (4.21 m / ~14'0\") and length as 1233 + 1800 + 1233 = 4266 mm (4.27 m / 14'0\"). The 3D model preserves A0.1 CAD dimensions per general note 'written dimensions shall govern'."
+    },
+    {
+      "id": "INC-02",
+      "severity": "high",
+      "title": "Master Bedroom Entry Door Overlap with Master Bathroom Wall in A0.1",
+      "description": "In CAD sheet A0.1, the Master Bedroom entry door swing (x:6.335..7.214, z:3.974..4.853) is drawn on the vertical plane x=7.214, which collides with the Master Bathroom vanity and partition wall (z=4.534..4.720). In the Builder Plan (WA0002.jpg), the Master Bedroom entry opens horizontally at the corridor threshold (x:6.335..7.214, z:4.445..4.623). The 3D model restores the conflict-free Builder Plan threshold so both Master Bedroom and Master Bathroom are cleanly navigable."
+    },
+    {
+      "id": "INC-03",
+      "severity": "medium",
+      "title": "Conflicting Compass / North Orientation Across Sources",
+      "description": "Three conflicting orientations appear across attachments: (1) WA0002.jpg marks Bedrooms=North, Living=West, Kitchen=South; (2) WA0005.jpg marks Bedrooms=West, Living=East, Kitchen=North; (3) CAD Sheet A0.1 places the North arrow pointing UP toward Master Bedroom. Additionally, client chat requests 'Pooja setup EW facing'. Orientation must be verified on-site before Pooja masonry/backdrop execution."
+    },
+    {
+      "id": "INC-04",
+      "severity": "medium",
+      "title": "Pooja Platform Length Evolution (7'0\" vs 8'2\" vs 9'6\")",
+      "description": "CAD A0.1 draws Pooja Unit as 2133 mm (7'-1.5\") x 900 mm (3'). WhatsApp notes and schematic WA0007.jpg revise the length to 98\" (8'2\" = 2.49 m) for Vitthal Rukmini (25\") + Avighna Yantra (48\") + Sadhguru Sannidhi (25\"), while WA0008.jpg shows 114\" (9.5 ft = 2.90 m). Available wall span between CNC Jali (x=9.07) and right wall (x=11.84) is 2.77 m (9'-1\"), meaning 9.5 ft (2.90 m) would exceed the Meditation alcove unless the CNC Jali shifts left."
+    },
+    {
+      "id": "INC-05",
+      "severity": "low",
+      "title": "Master Bathroom Fixture Overlap & Guest Bedroom Bed Type",
+      "description": "In A0.1, the CAD WC block (oc19) overlaps the vanity counter in Master Bathroom; in 3D, vanity and WC are separated cleanly. Also, A0.1 shows a 1.93m x 0.99m Bunk Bed in Guest/Kids Bedroom, while client chat mentions a 3'x6' cupboard-fitted bed and piano drawer provision."
+    }
+  ],
+  "dimensionsSummary": {
+    "wallThicknessM": 0.18,
+    "ceilingHeightM": 2.9,
+    "ceilingHeightAssumed": true
+  },
+  "rooms": [
+    {
+      "id": "living_room",
+      "name": "Living Room",
+      "intendedUse": "Main lounge, sofa seating, entertainment (TV/Projector), entrance circulation",
+      "floorMaterial": "vitrified_marble",
+      "bounds": { "x1": 6.335, "z1": 9.807, "x2": 9.60, "z2": 13.199 },
+      "areaM2": 11.07,
+      "widthM": 3.265,
+      "lengthM": 3.392,
+      "builderDimLabel": "11'0\" x 18'0\" (incl. Dining)",
+      "cameraView": { "pos": [9.05, 1.58, 12.32], "lookAt": [7.5, 1.15, 10.6] },
+      "notes": "3-seater sofa in 2.64 m wallpaper bay, Poltrona Frau Bob round coffee table, accent lounge chair, optional CNC Jali partition and TV vs Motorized Projector."
+    },
+    {
+      "id": "meditation_pooja",
+      "name": "Meditation & Pooja Space",
+      "intendedUse": "Daily sadhana open floor space + heavy-duty Pooja platform (190-200 kg load)",
+      "floorMaterial": "vitrified_marble",
+      "bounds": { "x1": 9.60, "z1": 9.807, "x2": 11.84, "z2": 13.199 },
+      "areaM2": 7.60,
+      "widthM": 2.24,
+      "lengthM": 3.392,
+      "builderDimLabel": "7'-1.5\" x 3' Pooja Unit + Sadhana Space",
+      "cameraView": { "pos": [10.7, 1.55, 12.6], "lookAt": [10.6, 1.3, 10.1] },
+      "notes": "3-panel backdrop (Vitthal Rukmini 25\", Avighna Yantra 48\", Sadhguru Sannidhi 25\"), Om slatted screen, hanging bells, 4 walnut drawers with warm foot lighting."
+    },
+    {
+      "id": "living_terrace",
+      "name": "Living Room Terrace",
+      "intendedUse": "Outdoor leisure gallery with Jhula (swing) and planters",
+      "floorMaterial": "terracotta_tile",
+      "isOutdoor": true,
+      "bounds": { "x1": 2.196, "z1": 10.201, "x2": 6.154, "z2": 13.199 },
+      "areaM2": 11.87,
+      "widthM": 3.958,
+      "lengthM": 2.998,
+      "builderDimLabel": "9'9\" x 13'0\"",
+      "cameraView": { "pos": [5.4, 1.6, 12.2], "lookAt": [3.3, 1.2, 11.6] },
+      "notes": "Accessed via 1.52 m white French grid double door (WA0011.jpg). Houses 0.60 m x 1.50 m Jhula swing."
+    },
+    {
+      "id": "dining",
+      "name": "Dining Area",
+      "intendedUse": "4-seater dining, crockery storage, central circulation spine",
+      "floorMaterial": "vitrified_marble",
+      "bounds": { "x1": 6.335, "z1": 7.382, "x2": 8.894, "z2": 9.807 },
+      "areaM2": 6.21,
+      "widthM": 2.559,
+      "lengthM": 2.425,
+      "builderDimLabel": "8'0\" x 8'6\"",
+      "cameraView": { "pos": [8.4, 1.6, 9.6], "lookAt": [6.8, 1.0, 8.7] },
+      "notes": "4-seater dining table (0.90 m x 1.50 m) against 1.50 m natural-light window, 1.68 m x 0.30 m Crockery Unit."
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "intendedUse": "L/U-shaped modular kitchen with fluted glass-profile upper shutters",
+      "floorMaterial": "kitchen_tile",
+      "bounds": { "x1": 9.072, "z1": 7.086, "x2": 12.152, "z2": 9.626 },
+      "areaM2": 7.82,
+      "widthM": 3.08,
+      "lengthM": 2.54,
+      "builderDimLabel": "8'6\" x 9'0\"",
+      "cameraView": { "pos": [9.45, 1.6, 8.3], "lookAt": [11.6, 1.15, 8.1] },
+      "notes": "1.74 m north counter, sink + 3-burner hob on east wall, refrigerator niche (0.60 m x 0.62 m), glass-profile upper shutters per client request."
+    },
+    {
+      "id": "dry_balcony",
+      "name": "Dry Balcony",
+      "intendedUse": "Utility balcony with washing machine and dishwasher",
+      "floorMaterial": "terracotta_tile",
+      "isOutdoor": true,
+      "bounds": { "x1": 10.612, "z1": 4.509, "x2": 12.152, "z2": 6.908 },
+      "areaM2": 3.70,
+      "widthM": 1.54,
+      "lengthM": 2.399,
+      "builderDimLabel": "8'0\" x 5'3\"",
+      "cameraView": { "pos": [11.2, 1.55, 6.5], "lookAt": [11.7, 1.0, 5.1] },
+      "notes": "Houses 0.60 m washing machine and 0.54 m dishwasher with louvered/open utility ventilation on right parapet."
+    },
+    {
+      "id": "master_bedroom",
+      "name": "Master Bedroom",
+      "intendedUse": "Primary suite with window bay seating, dual wardrobes, work desk & mirror/gallery wall",
+      "floorMaterial": "warm_wood",
+      "bounds": { "x1": 3.007, "z1": 0.178, "x2": 7.214, "z2": 4.445 },
+      "areaM2": 17.95,
+      "widthM": 4.207,
+      "lengthM": 4.267,
+      "builderDimLabel": "11'0\" x 14'0\" (CAD: 14'0\" x 14'0\")",
+      "cameraView": { "pos": [6.5, 1.6, 4.0], "lookAt": [4.3, 1.15, 1.8] },
+      "notes": "1.80 m window seat with Storage 01/02 flanking, seamless 2.50 m wardrobe + overhead loft, adult work table, Bronze Mirror vs Family Photo Wall toggle."
+    },
+    {
+      "id": "master_bathroom",
+      "name": "Master Bathroom",
+      "intendedUse": "En-suite bathroom with alcove bathtub, vanity, and WC",
+      "floorMaterial": "bath_tile",
+      "bounds": { "x1": 7.395, "z1": 2.135, "x2": 8.894, "z2": 4.534 },
+      "areaM2": 3.60,
+      "widthM": 1.499,
+      "lengthM": 2.399,
+      "builderDimLabel": "8'0\" x 5'0\"",
+      "cameraView": { "pos": [7.7, 1.55, 3.85], "lookAt": [8.2, 0.9, 2.7] },
+      "notes": "1.20 m x 0.69 m bathtub, glass partition, vanity + mirror, wall-hung WC, frosted ventilator window."
+    },
+    {
+      "id": "guest_bedroom",
+      "name": "Guest / Kids Bedroom",
+      "intendedUse": "Kids bedroom with bunk bed, adjustable study table, white back-painted glass & piano provision",
+      "floorMaterial": "warm_wood",
+      "bounds": { "x1": 2.355, "z1": 4.623, "x2": 6.154, "z2": 7.621 },
+      "areaM2": 11.39,
+      "widthM": 3.799,
+      "lengthM": 2.998,
+      "builderDimLabel": "10'0\" x 11'0\"",
+      "cameraView": { "pos": [5.5, 1.6, 7.1], "lookAt": [3.5, 1.2, 5.6] },
+      "notes": "1.93 m x 0.99 m bunk bed, 1.50 m adjustable study + bookshelf, 2.10 m wardrobe with pull-out digital piano drawer, French door to curved terrace."
+    },
+    {
+      "id": "guest_terrace",
+      "name": "Kids / Guest Terrace",
+      "intendedUse": "Private curved-bay balcony off Kids Bedroom",
+      "floorMaterial": "terracotta_tile",
+      "isOutdoor": true,
+      "bounds": { "x1": 0.379, "z1": 4.993, "x2": 2.176, "z2": 7.093 },
+      "areaM2": 4.05,
+      "widthM": 1.797,
+      "lengthM": 2.10,
+      "builderDimLabel": "11'6\" x 7'0\" (incl. curved bay)",
+      "cameraView": { "pos": [1.8, 1.6, 6.4], "lookAt": [0.4, 1.1, 6.0] },
+      "notes": "Features signature semi-circular bay projection on west edge, accessed via 1.19 m white French grid double door (WA0010.jpg)."
+    },
+    {
+      "id": "common_bathroom",
+      "name": "Common Washroom & Vanity",
+      "intendedUse": "Hallway hand-wash alcove (4'6\" x 3'6\") and shared toilet/shower (3'6\" x 5'0\")",
+      "floorMaterial": "bath_tile",
+      "bounds": { "x1": 7.214, "z1": 4.720, "x2": 8.894, "z2": 7.204 },
+      "areaM2": 4.17,
+      "widthM": 1.68,
+      "lengthM": 2.484,
+      "builderDimLabel": "4'6\" x 3'6\" + 3'6\" x 5'0\"",
+      "cameraView": { "pos": [6.8, 1.55, 6.5], "lookAt": [8.1, 1.1, 5.4] },
+      "notes": "Open hallway vanity basin leading to enclosed shower and WC with shaft ventilator window."
+    }
+  ],
+  "walls": [
+    { "id": "w_mb_top", "x1": 2.826, "z1": 0.0, "x2": 7.395, "z2": 0.178, "height": 2.9, "type": "exterior" },
+    { "id": "w_mb_left_up", "x1": 2.826, "z1": 0.178, "x2": 3.007, "z2": 1.413, "height": 2.9, "type": "exterior" },
+    { "id": "w_mb_left_win", "x1": 2.826, "z1": 1.413, "x2": 3.007, "z2": 3.211, "height": 2.9, "type": "window_host", "openingId": "w_master_seat" },
+    { "id": "w_mb_left_dn", "x1": 2.826, "z1": 3.211, "x2": 3.007, "z2": 4.445, "height": 2.9, "type": "exterior" },
+    { "id": "w_mb_right_up", "x1": 7.214, "z1": 0.178, "x2": 7.395, "z2": 3.316, "height": 2.9, "type": "interior" },
+    { "id": "w_mb_bath_door", "x1": 7.214, "z1": 3.316, "x2": 7.395, "z2": 4.020, "height": 2.9, "type": "door_host", "openingId": "d_master_bath" },
+    { "id": "w_mb_right_dn", "x1": 7.214, "z1": 4.020, "x2": 7.395, "z2": 4.534, "height": 2.9, "type": "interior" },
+
+    { "id": "w_mb_gb_shared", "x1": 2.826, "z1": 4.445, "x2": 6.335, "z2": 4.623, "height": 2.9, "type": "interior" },
+    { "id": "w_mb_entry_door", "x1": 6.335, "z1": 4.445, "x2": 7.214, "z2": 4.623, "height": 2.9, "type": "door_host", "openingId": "d_master_bed" },
+
+    { "id": "w_mbath_top_l", "x1": 7.395, "z1": 1.957, "x2": 7.774, "z2": 2.135, "height": 2.9, "type": "exterior" },
+    { "id": "w_mbath_top_win", "x1": 7.774, "z1": 1.957, "x2": 8.334, "z2": 2.135, "height": 2.9, "type": "window_host", "openingId": "w_master_bath" },
+    { "id": "w_mbath_top_r", "x1": 8.334, "z1": 1.957, "x2": 9.072, "z2": 2.135, "height": 2.9, "type": "exterior" },
+    { "id": "w_mbath_right", "x1": 8.894, "z1": 2.135, "x2": 9.072, "z2": 4.814, "height": 2.9, "type": "exterior" },
+    { "id": "w_mbath_shaft", "x1": 8.710, "z1": 2.135, "x2": 8.894, "z2": 3.061, "height": 2.9, "type": "interior" },
+    { "id": "w_bath_divider", "x1": 7.395, "z1": 4.534, "x2": 8.894, "z2": 4.720, "height": 2.9, "type": "interior" },
+
+    { "id": "w_cbath_right_win", "x1": 8.894, "z1": 4.814, "x2": 9.072, "z2": 5.403, "height": 2.9, "type": "window_host", "openingId": "w_common_bath" },
+    { "id": "w_cbath_right_dn", "x1": 8.894, "z1": 5.403, "x2": 9.072, "z2": 7.204, "height": 2.9, "type": "exterior" },
+    { "id": "w_cbath_door_wall", "x1": 7.214, "z1": 5.680, "x2": 7.918, "z2": 5.860, "height": 2.9, "type": "door_host", "openingId": "d_common_bath" },
+    { "id": "w_cbath_vanity_back", "x1": 7.738, "z1": 5.860, "x2": 7.918, "z2": 7.204, "height": 2.9, "type": "interior" },
+    { "id": "w_cbath_bottom", "x1": 7.214, "z1": 7.204, "x2": 8.894, "z2": 7.382, "height": 2.9, "type": "interior" },
+
+    { "id": "w_gb_step_v", "x1": 2.826, "z1": 4.623, "x2": 3.007, "z2": 4.814, "height": 2.9, "type": "exterior" },
+    { "id": "w_gb_top_l", "x1": 2.176, "z1": 4.814, "x2": 3.007, "z2": 4.993, "height": 2.9, "type": "exterior" },
+    { "id": "w_gb_terrace_door", "x1": 2.176, "z1": 4.993, "x2": 2.355, "z2": 6.183, "height": 2.9, "type": "door_host", "openingId": "d_guest_terrace" },
+    { "id": "w_gb_left_dn", "x1": 2.176, "z1": 6.183, "x2": 2.355, "z2": 7.802, "height": 2.9, "type": "exterior" },
+    { "id": "w_gb_bottom", "x1": 2.355, "z1": 7.621, "x2": 6.335, "z2": 7.802, "height": 2.9, "type": "exterior" },
+    { "id": "w_gb_right_up", "x1": 6.154, "z1": 4.623, "x2": 6.335, "z2": 6.739, "height": 2.9, "type": "interior" },
+    { "id": "w_gb_entry_door", "x1": 6.154, "z1": 6.739, "x2": 6.335, "z2": 7.557, "height": 2.9, "type": "door_host", "openingId": "d_guest_bed" },
+    { "id": "w_gb_right_corner", "x1": 6.154, "z1": 7.557, "x2": 6.335, "z2": 7.802, "height": 2.9, "type": "interior" },
+
+    { "id": "w_gter_top", "x1": 0.379, "z1": 4.814, "x2": 2.176, "z2": 4.993, "height": 1.05, "type": "parapet" },
+    { "id": "w_gter_bot", "x1": 0.379, "z1": 7.093, "x2": 2.176, "z2": 7.274, "height": 1.05, "type": "parapet" },
+    { "id": "w_gter_left_up", "x1": 0.197, "z1": 4.814, "x2": 0.379, "z2": 5.451, "height": 1.05, "type": "parapet" },
+    { "id": "w_gter_left_dn", "x1": 0.197, "z1": 6.638, "x2": 0.379, "z2": 7.274, "height": 1.05, "type": "parapet" },
+
+    { "id": "w_dry_top", "x1": 10.434, "z1": 4.331, "x2": 12.330, "z2": 4.509, "height": 2.9, "type": "exterior" },
+    { "id": "w_dry_left", "x1": 10.434, "z1": 4.509, "x2": 10.612, "z2": 6.908, "height": 2.9, "type": "exterior" },
+    { "id": "w_dry_right_parapet", "x1": 12.152, "z1": 4.509, "x2": 12.330, "z2": 6.908, "height": 1.05, "type": "parapet" },
+    { "id": "w_dry_kit_l", "x1": 8.894, "z1": 6.908, "x2": 10.863, "z2": 7.086, "height": 2.9, "type": "interior" },
+    { "id": "w_dry_door", "x1": 10.863, "z1": 6.908, "x2": 11.611, "z2": 7.086, "height": 2.9, "type": "door_host", "openingId": "d_dry_balcony" },
+    { "id": "w_dry_kit_r", "x1": 11.611, "z1": 6.908, "x2": 12.330, "z2": 7.086, "height": 2.9, "type": "interior" },
+
+    { "id": "w_kit_left_up", "x1": 8.894, "z1": 7.086, "x2": 9.072, "z2": 7.532, "height": 2.9, "type": "interior" },
+    { "id": "w_kit_arch", "x1": 8.894, "z1": 7.532, "x2": 9.072, "z2": 8.731, "height": 2.9, "type": "door_host", "openingId": "d_kitchen_arch" },
+    { "id": "w_kit_left_dn", "x1": 8.894, "z1": 8.731, "x2": 9.072, "z2": 9.807, "height": 2.9, "type": "interior" },
+    { "id": "w_kit_right_up", "x1": 12.152, "z1": 7.086, "x2": 12.330, "z2": 7.200, "height": 2.9, "type": "exterior" },
+    { "id": "w_kit_right_win", "x1": 12.152, "z1": 7.200, "x2": 12.330, "z2": 7.950, "height": 2.9, "type": "window_host", "openingId": "w_kitchen" },
+    { "id": "w_kit_right_dn", "x1": 12.152, "z1": 7.950, "x2": 12.330, "z2": 9.807, "height": 2.9, "type": "exterior" },
+    { "id": "w_kit_pooja_shared", "x1": 8.894, "z1": 9.626, "x2": 12.330, "z2": 9.807, "height": 2.9, "type": "interior" },
+
+    { "id": "w_dining_left_up", "x1": 6.154, "z1": 7.802, "x2": 6.335, "z2": 8.400, "height": 2.9, "type": "exterior" },
+    { "id": "w_dining_win", "x1": 6.154, "z1": 8.400, "x2": 6.335, "z2": 9.902, "height": 2.9, "type": "window_host", "openingId": "w_dining" },
+    { "id": "w_living_left_mid", "x1": 6.154, "z1": 9.902, "x2": 6.335, "z2": 11.229, "height": 2.9, "type": "exterior" },
+    { "id": "w_living_terrace_door", "x1": 6.154, "z1": 11.229, "x2": 6.335, "z2": 12.750, "height": 2.9, "type": "door_host", "openingId": "d_living_terrace" },
+    { "id": "w_living_left_dn", "x1": 6.154, "z1": 12.750, "x2": 6.335, "z2": 13.380, "height": 2.9, "type": "exterior" },
+
+    { "id": "w_med_right_up", "x1": 11.840, "z1": 9.807, "x2": 12.020, "z2": 12.480, "height": 2.9, "type": "exterior" },
+    { "id": "w_main_entrance", "x1": 11.840, "z1": 12.480, "x2": 12.020, "z2": 13.380, "height": 2.9, "type": "door_host", "openingId": "d_main_entrance" },
+
+    { "id": "w_liv_bot_l", "x1": 6.154, "z1": 13.199, "x2": 6.934, "z2": 13.380, "height": 2.9, "type": "exterior" },
+    { "id": "w_liv_niche_l", "x1": 6.755, "z1": 13.380, "x2": 6.934, "z2": 13.858, "height": 2.9, "type": "exterior" },
+    { "id": "w_liv_niche_back", "x1": 6.934, "z1": 13.679, "x2": 10.542, "z2": 13.858, "height": 2.9, "type": "exterior" },
+    { "id": "w_liv_niche_mid", "x1": 9.570, "z1": 13.199, "x2": 9.753, "z2": 13.679, "height": 2.9, "type": "interior" },
+    { "id": "w_liv_niche_r", "x1": 10.364, "z1": 13.199, "x2": 10.542, "z2": 13.679, "height": 2.9, "type": "exterior" },
+    { "id": "w_liv_bot_r", "x1": 10.542, "z1": 13.199, "x2": 12.020, "z2": 13.380, "height": 2.9, "type": "exterior" },
+
+    { "id": "w_lter_top", "x1": 2.008, "z1": 10.020, "x2": 6.154, "z2": 10.201, "height": 1.05, "type": "parapet" },
+    { "id": "w_lter_left", "x1": 2.008, "z1": 10.201, "x2": 2.196, "z2": 13.199, "height": 1.05, "type": "parapet" },
+    { "id": "w_lter_bot", "x1": 2.008, "z1": 13.199, "x2": 6.154, "z2": 13.380, "height": 1.05, "type": "parapet" }
+  ],
+  "curvedWalls": [
+    {
+      "id": "w_gter_curved_bay",
+      "centerX": 0.379,
+      "centerZ": 6.044,
+      "radiusOuter": 0.62,
+      "radiusInner": 0.44,
+      "startAngleDeg": 105,
+      "endAngleDeg": 255,
+      "height": 1.05,
+      "type": "parapet"
+    }
+  ],
+  "openings": [
+    { "id": "d_main_entrance", "kind": "door", "style": "solid_laminate", "width": 0.90, "height": 2.15, "openAngleDeg": 25, "hinge": "top", "swingDir": "inward_left", "label": "Main Entrance Door" },
+    { "id": "d_living_terrace", "kind": "french_door", "style": "french_double", "width": 1.521, "height": 2.20, "openAngleDeg": 40, "hinge": "double", "swingDir": "inward", "label": "Living Terrace French Door" },
+    { "id": "d_guest_terrace", "kind": "french_door", "style": "french_double", "width": 1.190, "height": 2.15, "openAngleDeg": 35, "hinge": "double", "swingDir": "inward", "label": "Kids Terrace French Door" },
+    { "id": "d_master_bed", "kind": "door", "style": "solid_laminate", "width": 0.879, "height": 2.15, "openAngleDeg": 70, "hinge": "right", "swingDir": "inward", "label": "Master Bedroom Door" },
+    { "id": "d_master_bath", "kind": "door", "style": "solid_laminate", "width": 0.704, "height": 2.10, "openAngleDeg": 68, "hinge": "top", "swingDir": "inward", "label": "Master Bathroom Door" },
+    { "id": "d_guest_bed", "kind": "door", "style": "solid_laminate", "width": 0.818, "height": 2.15, "openAngleDeg": 72, "hinge": "bottom", "swingDir": "inward", "label": "Guest / Kids Bedroom Door" },
+    { "id": "d_common_bath", "kind": "door", "style": "solid_laminate", "width": 0.704, "height": 2.10, "openAngleDeg": 68, "hinge": "left", "swingDir": "inward", "label": "Common Bathroom Door" },
+    { "id": "d_dry_balcony", "kind": "door", "style": "glass_laminate", "width": 0.748, "height": 2.10, "openAngleDeg": 65, "hinge": "right", "swingDir": "inward", "label": "Dry Balcony Door" },
+    { "id": "d_kitchen_arch", "kind": "archway", "style": "open_portal", "width": 1.199, "height": 2.25, "label": "Kitchen Open Archway" },
+
+    { "id": "w_master_seat", "kind": "window", "width": 1.798, "sill": 0.50, "height": 1.70, "label": "Master Bedroom Window (1.80m)" },
+    { "id": "w_dining", "kind": "window", "width": 1.502, "sill": 0.75, "height": 1.45, "label": "Dining Window (1.50m)" },
+    { "id": "w_master_bath", "kind": "window", "width": 0.560, "sill": 1.50, "height": 0.65, "frosted": true, "label": "Master Bath Ventilator" },
+    { "id": "w_common_bath", "kind": "window", "width": 0.589, "sill": 1.50, "height": 0.65, "frosted": true, "label": "Common Bath Ventilator" },
+    { "id": "w_kitchen", "kind": "window", "width": 0.750, "sill": 1.05, "height": 1.15, "label": "Kitchen Sink Window" }
+  ],
+  "furniture": [
+    { "id": "f_mb_bed", "room": "master_bedroom", "type": "king_bed", "x": 5.10, "z": 1.25, "w": 1.85, "d": 2.10, "h": 1.10, "rotY": 0, "collidable": true, "label": "Master King Bed" },
+    { "id": "f_mb_night_l", "room": "master_bedroom", "type": "nightstand", "x": 3.92, "z": 0.42, "w": 0.45, "d": 0.42, "h": 0.52, "rotY": 0, "collidable": true, "label": "Nightstand Left" },
+    { "id": "f_mb_night_r", "room": "master_bedroom", "type": "nightstand", "x": 6.28, "z": 0.42, "w": 0.45, "d": 0.42, "h": 0.52, "rotY": 0, "collidable": true, "label": "Nightstand Right" },
+    { "id": "f_mb_win_seat", "room": "master_bedroom", "type": "window_seat", "x": 3.307, "z": 2.311, "w": 0.60, "d": 1.80, "h": 0.48, "rotY": 0, "collidable": true, "label": "Window Seating w/ 3 Storage Drawers" },
+    { "id": "f_mb_storage02", "room": "master_bedroom", "type": "tall_cabinet", "x": 3.307, "z": 0.795, "w": 0.60, "d": 1.233, "h": 2.80, "rotY": 0, "collidable": true, "label": "Storage 02" },
+    { "id": "f_mb_storage01", "room": "master_bedroom", "type": "tall_cabinet_niche", "x": 3.307, "z": 3.828, "w": 0.60, "d": 1.233, "h": 2.80, "rotY": 0, "collidable": true, "label": "Storage 01 w/ Display Niche" },
+    { "id": "f_mb_wardrobe", "room": "master_bedroom", "type": "master_wardrobe", "x": 6.914, "z": 1.430, "w": 0.60, "d": 2.50, "h": 2.80, "rotY": 0, "collidable": true, "label": "Seamless Dual Wardrobe + Door Loft" },
+    { "id": "f_mb_work_desk", "room": "master_bedroom", "type": "adult_desk", "x": 4.25, "z": 4.08, "w": 1.15, "d": 0.54, "h": 0.76, "rotY": 0, "collidable": true, "label": "Adult Work Table (5cm Damp Standoff)" },
+    { "id": "f_mb_leak_wall_option", "room": "master_bedroom", "type": "master_wall_option", "x": 5.55, "z": 4.38, "w": 1.10, "d": 0.08, "h": 2.20, "rotY": 0, "collidable": false, "label": "Bronze Full-Length Mirror / Family Photo Panel" },
+
+    { "id": "f_mbath_tub", "room": "master_bathroom", "type": "bathtub", "x": 8.04, "z": 2.56, "w": 1.20, "d": 0.69, "h": 0.52, "rotY": 0, "collidable": true, "label": "Alcove Bathtub" },
+    { "id": "f_mbath_vanity", "room": "master_bathroom", "type": "bath_vanity", "x": 7.82, "z": 4.30, "w": 0.85, "d": 0.44, "h": 0.84, "rotY": 0, "collidable": true, "label": "Master Vanity Basin" },
+    { "id": "f_mbath_wc", "room": "master_bathroom", "type": "wc", "x": 8.58, "z": 4.18, "w": 0.44, "d": 0.62, "h": 0.78, "rotY": 0, "collidable": true, "label": "Master WC" },
+
+    { "id": "f_cbath_vanity", "room": "common_bathroom", "type": "bath_vanity", "x": 7.52, "z": 6.56, "w": 0.44, "d": 1.12, "h": 0.84, "rotY": 0, "collidable": true, "label": "Hallway Washbasin Vanity" },
+    { "id": "f_cbath_wc", "room": "common_bathroom", "type": "wc", "x": 8.50, "z": 5.10, "w": 0.62, "d": 0.44, "h": 0.78, "rotY": -1.5708, "collidable": true, "label": "Common WC" },
+
+    { "id": "f_gb_bunk", "room": "guest_bedroom", "type": "bunk_bed", "x": 3.32, "z": 7.12, "w": 1.93, "d": 0.99, "h": 1.85, "rotY": 0, "collidable": true, "label": "Kids Bunk Bed (1.93m x 0.99m)" },
+    { "id": "f_gb_study", "room": "guest_bedroom", "type": "kids_study", "x": 4.80, "z": 4.88, "w": 1.50, "d": 0.50, "h": 0.75, "rotY": 0, "collidable": true, "label": "Adjustable Study + White Back-Painted Glass" },
+    { "id": "f_gb_bookshelf", "room": "guest_bedroom", "type": "bookshelf", "x": 3.55, "z": 4.84, "w": 0.85, "d": 0.36, "h": 1.95, "rotY": 0, "collidable": true, "label": "Kids Bookshelf" },
+    { "id": "f_gb_wardrobe", "room": "guest_bedroom", "type": "kids_wardrobe_piano", "x": 5.85, "z": 5.68, "w": 0.60, "d": 2.10, "h": 2.80, "rotY": 0, "collidable": true, "label": "Kids Wardrobe w/ Piano Drawer" },
+
+    { "id": "f_din_table", "room": "dining", "type": "dining_set", "x": 6.78, "z": 9.27, "w": 0.90, "d": 1.50, "h": 0.75, "rotY": 0, "collidable": true, "label": "4-Seater Dining Table" },
+    { "id": "f_din_crockery", "room": "dining", "type": "crockery_unit", "x": 8.05, "z": 7.53, "w": 1.68, "d": 0.30, "h": 2.15, "rotY": 0, "collidable": true, "label": "Crockery Unit (1.68m x 0.30m)" },
+
+    { "id": "f_kit_north", "room": "kitchen", "type": "kitchen_counter_n", "x": 10.00, "z": 7.38, "w": 1.74, "d": 0.60, "h": 0.86, "rotY": 0, "collidable": true, "label": "Kitchen Main Counter + Glass Shutters" },
+    { "id": "f_kit_east", "room": "kitchen", "type": "kitchen_counter_e", "x": 11.85, "z": 8.36, "w": 0.60, "d": 2.54, "h": 0.86, "rotY": 0, "collidable": true, "label": "Kitchen Sink & 3-Burner Hob Counter" },
+    { "id": "f_kit_south", "room": "kitchen", "type": "kitchen_counter_s", "x": 10.95, "z": 9.35, "w": 1.25, "d": 0.54, "h": 0.86, "rotY": 0, "collidable": true, "label": "Kitchen Prep Return Counter" },
+    { "id": "f_kit_fridge", "room": "kitchen", "type": "refrigerator", "x": 9.94, "z": 9.24, "w": 0.60, "d": 0.62, "h": 1.82, "rotY": 0, "collidable": true, "label": "Double-Door Refrigerator" },
+
+    { "id": "f_dry_washer", "room": "dry_balcony", "type": "washing_machine", "x": 11.78, "z": 4.88, "w": 0.60, "d": 0.60, "h": 0.85, "rotY": 0, "collidable": true, "label": "Washing Machine" },
+    { "id": "f_dry_dish", "room": "dry_balcony", "type": "dishwasher", "x": 11.84, "z": 6.42, "w": 0.56, "d": 0.62, "h": 0.85, "rotY": 0, "collidable": true, "label": "Dishwasher" },
+
+    { "id": "f_pooja", "room": "meditation_pooja", "type": "pooja_unit", "x": 10.57, "z": 10.27, "w": 2.48, "d": 0.90, "h": 2.55, "rotY": 0, "collidable": true, "label": "Pooja Unit (8'2\" Triptych + 4 Walnut Drawers)" },
+    { "id": "f_cnc_jali", "room": "living_room", "type": "cnc_jali_partition", "x": 8.95, "z": 10.27, "w": 0.14, "d": 0.92, "h": 2.65, "rotY": 0, "collidable": true, "label": "CNC Jali Tall Partition" },
+
+    { "id": "f_liv_sofa", "room": "living_room", "type": "sofa_3seater", "x": 8.25, "z": 13.20, "w": 2.35, "d": 0.90, "h": 0.84, "rotY": 0, "collidable": true, "label": "3-Seater Sofa Unit" },
+    { "id": "f_liv_bob", "room": "living_room", "type": "coffee_table_bob", "x": 8.20, "z": 11.78, "w": 0.78, "d": 0.78, "h": 0.36, "rotY": 0, "collidable": true, "label": "Poltrona Frau Bob Coffee Table" },
+    { "id": "f_liv_chair", "room": "living_room", "type": "lounge_chair", "x": 7.28, "z": 11.12, "w": 0.72, "d": 0.72, "h": 0.78, "rotY": 0.65, "collidable": true, "label": "Accent Lounge Chair" },
+    { "id": "f_liv_media", "room": "living_room", "type": "living_media_option", "x": 7.65, "z": 10.22, "w": 1.65, "d": 0.32, "h": 2.40, "rotY": 0, "collidable": false, "label": "TV Console / Motorized Projector Screen" },
+    { "id": "f_liv_storage", "room": "meditation_pooja", "type": "entry_console", "x": 10.05, "z": 13.36, "w": 0.61, "d": 0.48, "h": 0.92, "rotY": 0, "collidable": true, "label": "Entrance Storage Unit (610 x 480)" },
+
+    { "id": "f_lter_jhula", "room": "living_terrace", "type": "jhula_swing", "x": 3.40, "z": 11.70, "w": 0.60, "d": 1.50, "h": 2.50, "rotY": 0, "collidable": true, "label": "Terrace Jhula Swing (0.60m x 1.50m)" }
+  ]
+}
