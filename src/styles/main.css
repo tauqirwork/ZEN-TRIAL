@@ -151,6 +151,23 @@ body,
   background: var(--accent);
 }
 
+.icon-pill .rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e05a52;
+}
+
+.icon-pill.recording {
+  background: rgba(224, 90, 82, 0.22);
+  border-color: #e05a52;
+  color: #ffb4ae;
+}
+
+.icon-pill.recording .rec-dot {
+  animation: pulse 1s infinite;
+}
+
 .icon-pill.active .dot {
   animation: pulse 1.2s infinite;
 }

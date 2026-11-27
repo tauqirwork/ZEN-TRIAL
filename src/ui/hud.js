@@ -65,7 +65,8 @@ export function setupHud(layout, state, callbacks) {
   bindSeg('ctrl-partition', (val) => callbacks.onOptionChange('partition', val));
   bindSeg('ctrl-lighting', (val) => callbacks.onChangeLighting(val));
 
-  // 5. Guided Tour & Panel Toggle
+  // 5. Guided Tour, 1-Click Video Recorder & Panel Toggle
+  document.getElementById('btn-record').addEventListener('click', () => callbacks.onToggleRecord());
   document.getElementById('btn-tour').addEventListener('click', () => callbacks.onToggleTour());
   document.getElementById('btn-panel-toggle').addEventListener('click', () => {
     designDrawer.classList.toggle('open');
@@ -107,6 +108,18 @@ export function setupHud(layout, state, callbacks) {
     },
     updateTourButton(active) {
       document.getElementById('btn-tour').classList.toggle('active', active);
+    },
+    updateRecordButton(recording, elapsedSec = 0) {
+      const btn = document.getElementById('btn-record');
+      const label = document.getElementById('btn-record-label');
+      btn.classList.toggle('recording', recording);
+      if (recording) {
+        const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        const ss = String(elapsedSec % 60).padStart(2, '0');
+        label.textContent = `Stop & Save (${mm}:${ss})`;
+      } else {
+        label.textContent = 'Record Video';
+      }
     }
   };
 }

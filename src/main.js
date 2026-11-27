@@ -7,6 +7,7 @@ import { applyClientOptions, buildFurniture } from './engine/buildFurniture.js';
 import { createLightingRig } from './engine/lighting.js';
 import { applyThemeToMaterials, createMaterialRegistry } from './engine/materials.js';
 import { NavigationController } from './engine/navigation.js';
+import { WalkthroughRecorder } from './engine/videoRecorder.js';
 import { MinimapController } from './ui/minimap.js';
 import { setupHud } from './ui/hud.js';
 
@@ -63,6 +64,10 @@ async function init() {
   );
 
   let hud = null;
+  const recorder = new WalkthroughRecorder(canvas, ({ recording, elapsedSec }) => {
+    hud?.updateRecordButton(recording, elapsedSec);
+  });
+
   const nav = new NavigationController(camera, canvas, layout, (change) => {
     if (change.mode) {
       archResult.ceilingGroup.visible = change.mode === 'firstperson';
@@ -105,7 +110,28 @@ async function init() {
         materials.coveEmissive
       );
     },
-    onToggleTour: () => nav.toggleTour(),
+    onToggleTour: () => {
+      if (recorder.isRecording) recorder.stop();
+      nav.toggleTour();
+    },
+    onToggleRecord: () => {
+      if (recorder.isRecording) {
+        recorder.stop();
+        nav.stopTour();
+      } else {
+        nav.setMode('firstperson');
+        const started = recorder.start(`Flat-601-${state.themeId}-Walkthrough.webm`);
+        if (started) {
+          nav.startTour({
+            loop: false,
+            stepDuration: 3.6,
+            onComplete: () => {
+              if (recorder.isRecording) recorder.stop();
+            }
+          });
+        }
+      }
+    },
     onJoystick: (x, y) => nav.setJoystick(x, y)
   });
 

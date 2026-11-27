@@ -80,6 +80,9 @@ export class NavigationController {
 
     // Guided tour state
     this.tourActive = false;
+    this.tourLoop = true;
+    this.tourStepDuration = 4.4;
+    this.tourOnComplete = null;
     this.tourIndex = 0;
     this.tourTimer = 0;
 
@@ -253,10 +256,13 @@ export class NavigationController {
     this.onStateChange?.({ roomId: room.id });
   }
 
-  startTour() {
+  startTour({ loop = true, stepDuration = 4.4, onComplete = null } = {}) {
     this.tourActive = true;
+    this.tourLoop = loop;
+    this.tourStepDuration = stepDuration;
+    this.tourOnComplete = onComplete;
     this.tourIndex = 0;
-    this.tourTimer = 4.2;
+    this.tourTimer = stepDuration;
     this.flyToRoom(this.layout.rooms[0].id);
     this.onStateChange?.({ tourActive: true });
   }
@@ -264,7 +270,10 @@ export class NavigationController {
   stopTour() {
     if (!this.tourActive) return;
     this.tourActive = false;
+    const cb = this.tourOnComplete;
+    this.tourOnComplete = null;
     this.onStateChange?.({ tourActive: false });
+    cb?.();
   }
 
   toggleTour() {
@@ -276,9 +285,14 @@ export class NavigationController {
     if (this.tourActive) {
       this.tourTimer -= dt;
       if (this.tourTimer <= 0) {
-        this.tourIndex = (this.tourIndex + 1) % this.layout.rooms.length;
-        this.flyToRoom(this.layout.rooms[this.tourIndex].id);
-        this.tourTimer = 4.4;
+        const nextIdx = this.tourIndex + 1;
+        if (!this.tourLoop && nextIdx >= this.layout.rooms.length) {
+          this.stopTour();
+        } else {
+          this.tourIndex = nextIdx % this.layout.rooms.length;
+          this.flyToRoom(this.layout.rooms[this.tourIndex].id);
+          this.tourTimer = this.tourStepDuration;
+        }
       }
     }
 
