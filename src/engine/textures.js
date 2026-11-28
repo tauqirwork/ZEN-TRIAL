@@ -284,26 +284,55 @@ export function createOutdoorBackdropTexture() {
   if (textureCache.has(key)) return textureCache.get(key);
   const [c, ctx] = makeCanvas(512, 256);
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#a8cae4');
-  grad.addColorStop(0.55, '#e8eef0');
-  grad.addColorStop(0.75, '#688c59');
-  grad.addColorStop(1, '#3d5837');
+  grad.addColorStop(0, '#96bedc');
+  grad.addColorStop(0.52, '#e6edf0');
+  grad.addColorStop(0.68, '#b6c2b4');
+  grad.addColorStop(0.84, '#607855');
+  grad.addColorStop(1, '#3b4e38');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Soft distant Pune apartment silhouettes + lush tree canopy (WA0006/WA0010/WA0011)
-  ctx.fillStyle = 'rgba(215, 212, 204, 0.55)';
-  for (let i = 0; i < 8; i++) {
-    const bw = 38 + (i % 3) * 14;
-    const bh = 55 + ((i * 23) % 50);
-    ctx.fillRect(i * 64 + 6, 165 - bh, bw, bh);
+  // Soft distant Pune apartment skyline & hazy hills (no flat hard circles)
+  ctx.filter = 'blur(3px)';
+  ctx.fillStyle = 'rgba(205, 206, 202, 0.55)';
+  for (let i = 0; i < 12; i++) {
+    const bw = 28 + (i % 4) * 10;
+    const bh = 38 + ((i * 29) % 44);
+    ctx.fillRect(i * 44 + 4, 175 - bh, bw, bh);
   }
-  for (let i = 0; i < 16; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 114, 58, 0.85)' : 'rgba(92, 138, 72, 0.8)';
+  ctx.filter = 'blur(5px)';
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(66, 98, 56, 0.75)' : 'rgba(88, 124, 70, 0.7)';
     ctx.beginPath();
-    ctx.arc(i * 34 + 12, 178 + Math.sin(i) * 12, 26 + (i % 3) * 6, 0, Math.PI * 2);
+    ctx.ellipse(i * 22 + 8, 195 + Math.sin(i * 1.4) * 8, 28, 20, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.filter = 'none';
+  const tex = finalizeTexture(c, 1, 1, true);
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function createOmMedallionTexture() {
+  const key = 'om_medallion';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const [c, ctx] = makeCanvas(256, 256);
+  const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
+  grad.addColorStop(0, '#734828');
+  grad.addColorStop(0.85, '#3b2110');
+  grad.addColorStop(1, '#d8b05b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#e5be6a';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(128, 128, 114, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#f5d27e';
+  ctx.font = 'bold 126px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ॐ', 128, 136);
   const tex = finalizeTexture(c, 1, 1, true);
   textureCache.set(key, tex);
   return tex;

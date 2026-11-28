@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { N8AOPass } from 'n8ao';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import './styles/main.css';
@@ -32,21 +33,38 @@ async function init() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.04;
 
   const scene = new THREE.Scene();
 
-  // Environment reflection map for bronze mirror, fluted glass, polished marble & brass
+  // Environment reflection map: load 1K studio HDRI with instant RoomEnvironment fallback
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.56;
 
-  // 56° natural architectural focal length (minimizes perspective distortion)
+  new RGBELoader()
+    .loadAsync('/hdri/brown_photostudio_02_1k.hdr')
+    .then((hdr) => {
+      const envMap = pmrem.fromEquirectangular(hdr).texture;
+      scene.environment = envMap;
+      scene.environmentIntensity = 0.72;
+      hdr.dispose();
+    })
+    .catch(() => {});
+
+  // 56° architectural lens (natural perspective without wide-angle distortion)
   const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 120);
 
-  // Photographic post-processing pipeline: RenderPass + subtle warm Bloom + ACES OutputPass
+  // Photographic post-processing pipeline: N8AOPass -> Bloom -> ACES Output
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const n8aoPass = new N8AOPass(scene, camera, window.innerWidth, window.innerHeight);
+  n8aoPass.configuration.aoRadius = 0.65;
+  n8aoPass.configuration.distanceFalloff = 0.85;
+  n8aoPass.configuration.intensity = 2.2;
+  n8aoPass.configuration.gammaCorrection = false;
+  n8aoPass.configuration.halfRes = isMobile;
+  composer.addPass(n8aoPass);
+
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     isMobile ? 0.14 : 0.2,
@@ -66,7 +84,7 @@ async function init() {
     }
   };
 
-  // Single-build geometry + reactive PBR material registry for instant zero-reload theme switching
+  // Single-build architecture + automated CC0 GLTF furniture assembly
   const materials = createMaterialRegistry(DESIGN_THEMES[state.themeId]);
   const archResult = buildArchitecture(layout, materials);
   const furnResult = buildFurniture(layout, materials, state.options, isMobile);
@@ -173,11 +191,35 @@ async function init() {
   }
   nav.flyToRoom(initialRoom, cleanUi);
 
+  await Promise.race([
+    furnResult.readyPromise,
+    new Promise((r) => setTimeout(r, 6000))
+  ]);
+  window.__ZEN_GOTO__ = (target, clean = false) => {
+    document
+      .querySelectorAll('.hud-topbar, .room-bar, .design-drawer, .minimap-card, .controls-hint, .touch-controls')
+      .forEach((el) => {
+        el.style.display = clean ? 'none' : '';
+      });
+    if (target === 'dollhouse' || target === 'overhead') {
+      nav.setMode(target);
+    } else {
+      nav.flyToRoom(target, true);
+    }
+    for (const ref of furnResult.dynamicRefs.reflectors) {
+      ref.mesh.visible = nav.mode === 'firstperson' && camera.position.distanceTo(ref.worldPos) <= ref.maxDist;
+    }
+    composer.render();
+  };
+  window.__ZEN_PAUSE__ = false;
+  window.__ZEN_READY__ = true;
+
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
+    n8aoPass.setSize(window.innerWidth, window.innerHeight);
     bloomPass.setSize(window.innerWidth, window.innerHeight);
   });
 
@@ -186,6 +228,7 @@ async function init() {
 
   function animate() {
     requestAnimationFrame(animate);
+    if (window.__ZEN_PAUSE__) return;
     const dt = Math.min(0.05, clock.getDelta());
     const elapsed = clock.elapsedTime;
 
@@ -193,6 +236,11 @@ async function init() {
 
     if (furnResult.dynamicRefs.jhulaSwingPivot) {
       furnResult.dynamicRefs.jhulaSwingPivot.rotation.z = Math.sin(elapsed * 1.15) * 0.045;
+    }
+
+    // Distance-cull live Reflector passes so only nearby visible mirrors render each frame
+    for (const ref of furnResult.dynamicRefs.reflectors) {
+      ref.mesh.visible = nav.mode === 'firstperson' && camera.position.distanceTo(ref.worldPos) <= ref.maxDist;
     }
 
     const activeRoom = nav.getActiveRoom();

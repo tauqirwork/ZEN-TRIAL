@@ -11,9 +11,11 @@
     "validate": "node scripts/validate-layout.mjs"
   },
   "dependencies": {
+    "n8ao": "^2.1.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "playwright-core": "^1.65.1",
     "vite": "^6.0.3"
   }
 }

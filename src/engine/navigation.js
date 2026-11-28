@@ -208,6 +208,7 @@ export class NavigationController {
       this.orbitTheta = 0;
       this.orbitPhi = 0.04;
     }
+    this._syncCameraImmediate();
     this.onStateChange?.({ mode: this.mode });
   }
 

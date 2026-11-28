@@ -184,7 +184,7 @@ body,
 /* Room Navigation Strip */
 .room-bar {
   position: fixed;
-  top: 78px;
+  top: 84px;
   left: 14px;
   right: 330px;
   display: flex;
@@ -227,7 +227,7 @@ body,
 /* Design Studio Drawer */
 .design-drawer {
   position: fixed;
-  top: 78px;
+  top: 84px;
   right: 14px;
   bottom: 14px;
   width: 304px;

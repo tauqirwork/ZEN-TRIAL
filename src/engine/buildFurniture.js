@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { createFamilyPhotoTexture, createPoojaPanelTexture } from './textures.js';
+import { DECOR_MODEL_IDS, FURNITURE_ASSET_CATALOG } from './assetCatalog.js';
+import { instantiateFittedModel } from './modelLoader.js';
+import { createFamilyPhotoTexture, createOmMedallionTexture, createPoojaPanelTexture } from './textures.js';
 
 /**
- * Builds all realistic interior & terrace furniture and interactive design option groups
- * directly from property-layout.json coordinates using the shared reactive material registry.
+ * Automatically identifies each furniture object's purpose via FURNITURE_ASSET_CATALOG,
+ * replaces primitive blocks with scaled/grounded CC0 GLTF 3D models where available,
+ * and builds bespoke client-specified millwork (Pooja unit, wardrobes, kitchen, window seat).
  */
 export function buildFurniture(layout, mats, options, isMobile = false) {
   const root = new THREE.Group();
   root.name = 'FurnitureRoot';
 
   const footLightMeshes = [];
+  const pendingLoads = [];
   const dynamicRefs = {
     masterWallBronzeMirror: null,
     masterWallPhotoPanel: null,
@@ -19,6 +23,7 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
     livingMediaProjector: null,
     cncJaliPartition: null,
     jhulaSwingPivot: null,
+    reflectors: [],
     footLightMeshes
   };
 
@@ -39,51 +44,96 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
     parent.add(plane);
   };
 
+  const attachModel = (parent, modelId, cfg, offset = [0, 0, 0], fallbackFn = null) => {
+    const p = instantiateFittedModel(modelId, cfg).then((model) => {
+      if (model) {
+        model.position.set(offset[0], offset[1], offset[2]);
+        parent.add(model);
+      } else if (fallbackFn) {
+        fallbackFn();
+      }
+    });
+    pendingLoads.push(p);
+  };
+
   for (const item of layout.furniture) {
     const g = new THREE.Group();
     g.name = item.id;
     g.position.set(item.x, 0, item.z);
     g.rotation.y = item.rotY || 0;
 
+    // Semantic catalog lookup for automated GLTF furniture replacement
+    const spec = FURNITURE_ASSET_CATALOG[item.type];
+    if (spec) {
+      addContactShadow(g, item.w, item.d);
+      if (item.type === 'sofa_3seater') {
+        addFootLight(g, item.w - 0.14, item.d - 0.16, 0.012);
+        addFloorLamp(g, -item.w / 2 - 0.22, 0.12, mats);
+      }
+      if (item.type === 'coffee_table_bob') {
+        const rug = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.012, 1.65), mats.rug);
+        rug.position.set(0.05, 0.008, 0.15);
+        rug.receiveShadow = true;
+        g.add(rug);
+      }
+      if (item.type === 'dining_set') {
+        addDiningPendant(g, mats);
+      }
+      if (item.type === 'nightstand') {
+        // Warm bedside lamp grounded squarely atop the 0.52m nightstand
+        const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.12, 12), mats.brass);
+        lampBase.position.y = item.h + 0.06;
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 0.13, 14), mats.footGlow);
+        shade.position.y = item.h + 0.17;
+        g.add(lampBase, shade);
+      }
+
+      attachModel(g, spec.modelId, {
+        targetW: item.w,
+        targetH: item.h,
+        targetD: item.d,
+        rotateY: spec.rotateY || 0,
+        fitMode: spec.fitMode || 'uniform'
+      });
+
+      for (const prop of spec.props || []) {
+        attachModel(
+          g,
+          prop.modelId,
+          {
+            targetW: prop.target[0],
+            targetH: prop.target[1],
+            targetD: prop.target[2],
+            rotateY: prop.rotY || 0,
+            fitMode: 'uniform'
+          },
+          prop.offset
+        );
+      }
+
+      root.add(g);
+      continue;
+    }
+
     switch (item.type) {
       case 'pooja_unit':
-        buildPoojaUnit(g, item, mats, addFootLight);
+        buildPoojaUnit(g, item, mats, addFootLight, attachModel);
         break;
       case 'cnc_jali_partition':
         buildCncJaliPartition(g, item, mats);
         dynamicRefs.cncJaliPartition = g;
         break;
-      case 'sofa_3seater':
-        addContactShadow(g, item.w, item.d);
-        buildSofa(g, item, mats, addFootLight);
-        break;
-      case 'coffee_table_bob':
-        addContactShadow(g, 0.95, 0.95, 0.014);
-        buildCoffeeTableAndRug(g, item, mats);
-        break;
-      case 'lounge_chair':
-        addContactShadow(g, item.w, item.d);
-        buildLoungeChair(g, mats);
-        break;
       case 'living_media_option':
-        buildLivingMediaOptions(g, mats, dynamicRefs);
-        break;
-      case 'entry_console':
-        addContactShadow(g, item.w, item.d);
-        buildConsoleCabinet(g, item.w, item.d, item.h, mats, addFootLight);
+        buildLivingMediaOptions(g, mats, dynamicRefs, attachModel);
         break;
       case 'jhula_swing':
         dynamicRefs.jhulaSwingPivot = buildJhulaSwing(g, item, mats);
-        break;
-      case 'dining_set':
-        addContactShadow(g, item.w + 0.4, item.d + 0.4);
-        buildDiningSet(g, item, mats);
         break;
       case 'crockery_unit':
         buildCrockeryUnit(g, item, mats, addFootLight);
         break;
       case 'kitchen_counter_n':
-        buildKitchenNorth(g, item, mats, addFootLight);
+        buildKitchenNorth(g, item, mats, addFootLight, attachModel);
         break;
       case 'kitchen_counter_e':
         buildKitchenEast(g, item, mats, addFootLight);
@@ -103,27 +153,23 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
         break;
       case 'king_bed':
         addContactShadow(g, item.w, item.d);
-        buildKingBed(g, item, mats, addFootLight);
-        break;
-      case 'nightstand':
-        addContactShadow(g, item.w, item.d);
-        buildNightstand(g, item, mats);
+        buildKingBed(g, item, mats, addFootLight, attachModel);
         break;
       case 'window_seat':
         buildWindowSeat(g, item, mats, addFootLight);
         break;
       case 'tall_cabinet':
-        buildTallCabinet(g, item, mats, false);
+        buildTallCabinet(g, item, mats, false, attachModel);
         break;
       case 'tall_cabinet_niche':
-        buildTallCabinet(g, item, mats, true);
+        buildTallCabinet(g, item, mats, true, attachModel);
         break;
       case 'master_wardrobe':
-        buildMasterWardrobe(g, item, mats, addFootLight);
+        buildMasterWardrobe(g, item, mats, addFootLight, attachModel);
         break;
       case 'adult_desk':
         addContactShadow(g, item.w, item.d);
-        buildWorkDesk(g, item, mats, false);
+        buildWorkDesk(g, item, mats, false, attachModel);
         break;
       case 'master_wall_option':
         buildMasterLeakageWallOptions(g, mats, dynamicRefs, isMobile);
@@ -132,7 +178,7 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
         buildBathtub(g, item, mats);
         break;
       case 'bath_vanity':
-        buildBathVanity(g, item, mats, addFootLight, isMobile);
+        buildBathVanity(g, item, mats, addFootLight, isMobile, dynamicRefs);
         break;
       case 'wc':
         addContactShadow(g, 0.5, 0.5);
@@ -144,10 +190,10 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
         break;
       case 'kids_study':
         addContactShadow(g, item.w, item.d);
-        buildWorkDesk(g, item, mats, true);
+        buildWorkDesk(g, item, mats, true, attachModel);
         break;
       case 'bookshelf':
-        buildBookshelf(g, item, mats);
+        buildBookshelf(g, item, mats, attachModel);
         break;
       case 'kids_wardrobe_piano':
         buildKidsWardrobeWithPiano(g, item, mats, addFootLight);
@@ -159,12 +205,13 @@ export function buildFurniture(layout, mats, options, isMobile = false) {
     root.add(g);
   }
 
-  addDecorativeProps(root, mats);
+  addGltfPlants(root, mats, addContactShadow, attachModel);
   applyClientOptions(dynamicRefs, options);
 
   return {
     furnitureGroup: root,
-    dynamicRefs
+    dynamicRefs,
+    readyPromise: Promise.all(pendingLoads)
   };
 }
 
@@ -191,14 +238,36 @@ export function applyClientOptions(dynamicRefs, options) {
   }
 }
 
-function buildPoojaUnit(g, item, mats, addFootLight) {
+function addFloorLamp(parent, x, z, mats) {
+  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 1.58, 10), mats.brass);
+  lampPole.position.set(x, 0.79, z);
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16), mats.brass);
+  lampBase.position.set(x, 0.015, z);
+  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.22, 16), mats.footGlow);
+  lampShade.position.set(x, 1.56, z);
+  parent.add(lampPole, lampBase, lampShade);
+}
+
+function addDiningPendant(parent, mats) {
+  for (const pz of [-0.36, 0.36]) {
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.92, 6), mats.metalDark);
+    cord.position.set(0, 2.42, pz);
+    parent.add(cord);
+  }
+  const pendantBar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 1.08), mats.brass);
+  pendantBar.position.set(0, 1.96, 0);
+  const pendantGlow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 1.02), mats.footGlow);
+  pendantGlow.position.set(0, 1.93, 0);
+  parent.add(pendantBar, pendantGlow);
+}
+
+function buildPoojaUnit(g, item, mats, addFootLight, attachModel) {
   const w = item.w;
   const d = item.d;
   const baseH = 0.46;
 
   addFootLight(g, w - 0.1, d - 0.08, 0.02);
 
-  // Walnut base plinth + 4 drawers with brass knobs (WA0004.jpg)
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(w, baseH - 0.06, d - 0.04), mats.laminateSecondary);
   plinth.position.set(0, baseH / 2 + 0.02, 0);
   plinth.castShadow = true;
@@ -208,21 +277,20 @@ function buildPoojaUnit(g, item, mats, addFootLight) {
   const dw = (w - 0.08) / 4;
   for (let i = 0; i < 4; i++) {
     const dx = -w / 2 + 0.04 + dw * (i + 0.5);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.015, baseH - 0.11, 0.02), mats.laminateSecondary);
+    const front = new THREE.Mesh(new RoundedBoxGeometry(dw - 0.015, baseH - 0.11, 0.02, 2, 0.004), mats.laminateSecondary);
     front.position.set(dx, baseH / 2 + 0.02, d / 2 - 0.01);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), mats.brass);
     knob.position.set(dx, baseH / 2 + 0.02, d / 2 + 0.012);
     g.add(front, knob);
   }
 
-  // Travertine marble top
-  const stoneTop = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.05, d), mats.counterTop);
+  const stoneTop = new THREE.Mesh(new RoundedBoxGeometry(w + 0.02, 0.05, d, 2, 0.008), mats.counterTop);
   stoneTop.position.set(0, baseH + 0.025, 0);
   stoneTop.castShadow = true;
   stoneTop.receiveShadow = true;
   g.add(stoneTop);
 
-  const backdrop = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 2.02, 0.04), mats.laminatePrimary);
+  const backdrop = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 2.02, 0.04), mats.counterTop);
   backdrop.position.set(0, baseH + 1.04, -d / 2 + 0.04);
   backdrop.receiveShadow = true;
   g.add(backdrop);
@@ -232,40 +300,37 @@ function buildPoojaUnit(g, item, mats, addFootLight) {
   canopy.castShadow = true;
   g.add(canopy);
 
-  // 3 recessed warm spotlights in canopy
   for (const sx of [-0.74, 0, 0.74]) {
     const spotRing = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 12), mats.footGlow);
     spotRing.position.set(sx, baseH + 2.018, -d / 2 + 0.22);
     g.add(spotRing);
   }
 
-  // Left slatted screen + backlit Om medallion + planter pedestal + trailing plant (WA0004.jpg)
   for (let i = 0; i < 6; i++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.025, 2.02, 0.06), mats.laminateSecondary);
     slat.position.set(-w / 2 + 0.03 + i * 0.055, baseH + 1.04, -d / 2 + 0.24);
     g.add(slat);
   }
-  const omDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 20), mats.brass);
+  const omDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 0.024, 24),
+    new THREE.MeshStandardMaterial({ map: createOmMedallionTexture(), roughness: 0.35, metalness: 0.45 })
+  );
   omDisc.rotation.x = Math.PI / 2;
+  omDisc.rotation.z = Math.PI / 2;
   omDisc.position.set(-w / 2 + 0.17, baseH + 1.42, -d / 2 + 0.28);
-  const omHalo = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.19, 24), mats.flameGlow);
-  omHalo.position.set(-w / 2 + 0.17, baseH + 1.42, -d / 2 + 0.268);
-  const topPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.12, 12), mats.pot);
-  topPot.position.set(-w / 2 + 0.14, baseH + 2.16, -d / 2 + 0.24);
-  const topLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), mats.leaf);
-  topLeaf.position.set(-w / 2 + 0.14, baseH + 2.28, -d / 2 + 0.24);
-  const trailVine = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.02, 0.55, 8), mats.leaf);
-  trailVine.position.set(-w / 2 + 0.02, baseH + 1.88, -d / 2 + 0.24);
-  g.add(omDisc, omHalo, topPot, topLeaf, trailVine);
+  const omHalo = new THREE.Mesh(new THREE.RingGeometry(0.145, 0.185, 24), mats.flameGlow);
+  omHalo.position.set(-w / 2 + 0.17, baseH + 1.42, -d / 2 + 0.265);
+  g.add(omDisc, omHalo);
 
-  // Right backlit CNC lattice pillar
+  // Real GLTF calathea plant on top canopy
+  attachModel(g, 'calathea_orbifolia_01', { targetW: 0.34, targetH: 0.32, targetD: 0.34 }, [-w / 2 + 0.15, baseH + 2.10, -d / 2 + 0.24]);
+
   const lattice = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.02, 0.04), mats.laminateSecondary);
   lattice.position.set(w / 2 - 0.12, baseH + 1.04, -d / 2 + 0.22);
   const latticeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.88, 0.02), mats.footGlow);
   latticeGlow.position.set(w / 2 - 0.12, baseH + 1.04, -d / 2 + 0.19);
   g.add(lattice, latticeGlow);
 
-  // Triptych artworks (WA0007.jpg)
   const panelSpecs = [
     { kind: 'vitthal', x: -0.74, pw: 0.54, ph: 0.72 },
     { kind: 'avighna', x: 0.0, pw: 0.84, ph: 0.78 },
@@ -281,7 +346,6 @@ function buildPoojaUnit(g, item, mats, addFootLight) {
     g.add(frame);
   }
 
-  // Hanging brass temple bells
   for (const bx of [-w / 2 + 0.34, w / 2 - 0.32]) {
     const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.72, 6), mats.brass);
     chain.position.set(bx, baseH + 1.66, -d / 2 + 0.26);
@@ -290,29 +354,18 @@ function buildPoojaUnit(g, item, mats, addFootLight) {
     g.add(chain, bell);
   }
 
-  // Brass Ganesha, Yantra stand, diyas & floral vases (WA0004.jpg)
+  // Real CC0 GLTF brass diyas & brass vases on the Pooja marble slab
   const centerYantra = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.32), mats.brass);
   centerYantra.position.set(0, baseH + 0.08, 0.04);
   g.add(centerYantra);
   for (const vx of [-0.46, 0.46]) {
-    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.15, 12), mats.brass);
-    vase.position.set(vx, baseH + 0.12, -0.08);
-    const flowers = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075, 0), mats.bedLinen);
-    flowers.position.set(vx, baseH + 0.24, -0.08);
-    g.add(vase, flowers);
+    attachModel(g, DECOR_MODEL_IDS.brassVase, { targetW: 0.12, targetH: 0.24, targetD: 0.12 }, [vx, baseH + 0.05, -0.08]);
   }
-  for (const ix of [-0.95, -0.78, 0.75, 0.94]) {
-    const idol = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.06, 0.14, 12), mats.brass);
-    idol.position.set(ix, baseH + 0.12, -0.04);
-    g.add(idol);
-  }
-  // Glowing brass diyas
   for (const dx of [-0.26, 0.26]) {
-    const diya = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.025, 12), mats.brass);
-    diya.position.set(dx, baseH + 0.062, 0.18);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.032, 8), mats.flameGlow);
-    flame.position.set(dx, baseH + 0.088, 0.18);
-    g.add(diya, flame);
+    attachModel(g, DECOR_MODEL_IDS.diya, { targetW: 0.09, targetH: 0.14, targetD: 0.09 }, [dx, baseH + 0.05, 0.18]);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 8), mats.flameGlow);
+    flame.position.set(dx, baseH + 0.12, 0.18);
+    g.add(flame);
   }
 }
 
@@ -333,102 +386,30 @@ function buildCncJaliPartition(g, item, mats) {
   }
 }
 
-function buildSofa(g, item, mats, addFootLight) {
-  const w = item.w;
-  const d = item.d;
-  addFootLight(g, w - 0.12, d - 0.14, 0.012);
-
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), mats.laminateSecondary);
-  base.position.y = 0.20;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  g.add(base);
-
-  const cw = (w - 0.24) / 3;
-  for (let i = -1; i <= 1; i++) {
-    const seat = new THREE.Mesh(new RoundedBoxGeometry(cw - 0.02, 0.16, d - 0.14, 3, 0.03), mats.sofa);
-    seat.position.set(i * cw, 0.39, -0.03);
-    seat.castShadow = true;
-    seat.receiveShadow = true;
-    const back = new THREE.Mesh(new RoundedBoxGeometry(cw - 0.02, 0.42, 0.18, 3, 0.035), mats.sofa);
-    back.position.set(i * cw, 0.62, d / 2 - 0.11);
-    back.castShadow = true;
-    g.add(seat, back);
-  }
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.46, d, 3, 0.03), mats.sofa);
-    arm.position.set(side * (w / 2 - 0.07), 0.44, 0);
-    arm.castShadow = true;
-    g.add(arm);
-  }
-  for (const px of [-w * 0.34, w * 0.34]) {
-    const pil = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.34, 0.12, 3, 0.03), mats.cushionAccent);
-    pil.position.set(px, 0.58, d / 2 - 0.24);
-    pil.rotation.z = px < 0 ? 0.18 : -0.18;
-    g.add(pil);
-  }
-
-  // Sculptural brass floor lamp beside sofa
-  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 1.58, 10), mats.brass);
-  lampPole.position.set(-w / 2 - 0.22, 0.79, 0.12);
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16), mats.brass);
-  lampBase.position.set(-w / 2 - 0.22, 0.015, 0.12);
-  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.22, 16), mats.footGlow);
-  lampShade.position.set(-w / 2 - 0.22, 1.56, 0.12);
-  g.add(lampPole, lampBase, lampShade);
-}
-
-function buildCoffeeTableAndRug(g, item, mats) {
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.012, 1.65), mats.rug);
-  rug.position.set(0.05, 0.008, 0.15);
-  rug.receiveShadow = true;
-  g.add(rug);
-
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.035, 28), mats.counterTop);
-  top.position.y = 0.36;
-  top.castShadow = true;
-  top.receiveShadow = true;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.26, 0.34, 20), mats.laminateSecondary);
-  base.position.y = 0.17;
-  base.castShadow = true;
-  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.018, 18), mats.brass);
-  tray.position.set(-0.08, 0.388, -0.05);
-  const book = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.17), mats.cushionAccent);
-  book.position.set(0.11, 0.39, 0.08);
-  book.rotation.y = 0.35;
-  g.add(top, base, tray, book);
-}
-
-function buildLoungeChair(g, mats) {
-  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.32, 0.16, 18), mats.cushionAccent);
-  seat.position.y = 0.36;
-  seat.castShadow = true;
-  const backMat = mats.cushionAccent.clone();
-  backMat.side = THREE.DoubleSide;
-  const back = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.36, 0.40, 18, 1, true, Math.PI * 0.65, Math.PI * 0.7),
-    backMat
-  );
-  back.position.y = 0.55;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 0.28, 14), mats.brass);
-  base.position.y = 0.14;
-  g.add(seat, back, base);
-}
-
-function buildLivingMediaOptions(g, mats, dynamicRefs) {
+function buildLivingMediaOptions(g, mats, dynamicRefs, attachModel) {
   const tvGroup = new THREE.Group();
-  const backdrop = new THREE.Mesh(new THREE.BoxGeometry(1.72, 2.25, 0.04), mats.laminatePrimary);
-  backdrop.position.set(0, 1.38, -0.06);
-  const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.28, 0.32), mats.laminateSecondary);
-  consoleBox.position.set(0, 0.42, 0.08);
-  consoleBox.castShadow = true;
-  const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.78, 0.04), mats.metalDark);
+  const backdrop = new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.92, 0.035), mats.laminatePrimary);
+  backdrop.position.set(0, 1.42, -0.06);
+  for (let i = -8; i <= 8; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.92, 0.02), mats.laminateSecondary);
+    slat.position.set(i * 0.095, 1.42, -0.036);
+    tvGroup.add(slat);
+  }
+
+  // Real GLTF modern wooden media cabinet
+  attachModel(tvGroup, DECOR_MODEL_IDS.mediaConsole, {
+    targetW: 1.68,
+    targetH: 0.46,
+    targetD: 0.34,
+    fitMode: 'box'
+  }, [0, 0, 0.08]);
+
+  const tvFrame = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.78, 0.04, 2, 0.01), mats.metalDark);
   tvFrame.position.set(0, 1.32, 0.0);
   const tvPanel = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.73, 0.01), mats.tvScreen);
   tvPanel.position.set(0, 1.32, 0.022);
-  const artifact = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 10, 20), mats.brass);
-  artifact.position.set(-0.56, 0.69, 0.12);
-  tvGroup.add(backdrop, consoleBox, tvFrame, tvPanel, artifact);
+  attachModel(tvGroup, DECOR_MODEL_IDS.ceramicVase, { targetW: 0.14, targetH: 0.26, targetD: 0.14 }, [-0.56, 0.46, 0.10]);
+  tvGroup.add(backdrop, tvFrame, tvPanel);
   g.add(tvGroup);
   dynamicRefs.livingMediaTV = tvGroup;
 
@@ -450,18 +431,6 @@ function buildLivingMediaOptions(g, mats, dynamicRefs) {
   dynamicRefs.livingMediaProjector = projGroup;
 }
 
-function buildConsoleCabinet(g, w, d, h, mats, addFootLight) {
-  addFootLight(g, w, d, 0.014);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.08, d), mats.laminatePrimary);
-  body.position.y = h / 2 + 0.02;
-  body.castShadow = true;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.03, d + 0.02), mats.counterTop);
-  top.position.y = h;
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.18, 12), mats.brass);
-  vase.position.set(0, h + 0.10, 0);
-  g.add(body, top, vase);
-}
-
 function buildJhulaSwing(g, item, mats) {
   const pivot = new THREE.Group();
   pivot.position.set(0, 2.82, 0);
@@ -471,68 +440,16 @@ function buildJhulaSwing(g, item, mats) {
     rod.position.set(0, -1.14, sz);
     pivot.add(rod);
   }
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.06, item.d), mats.laminateSecondary);
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(item.w, 0.06, item.d, 2, 0.015), mats.laminateSecondary);
   seat.position.set(0, -2.28, 0);
   seat.castShadow = true;
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.06, 0.08, item.d - 0.1), mats.cushionAccent);
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(item.w - 0.06, 0.08, item.d - 0.1, 3, 0.025), mats.cushionAccent);
   cushion.position.set(0, -2.21, 0);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, item.d - 0.08), mats.laminateSecondary);
+  const back = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.36, item.d - 0.08, 2, 0.015), mats.laminateSecondary);
   back.position.set(-item.w / 2 + 0.04, -2.07, 0);
   pivot.add(seat, cushion, back);
   g.add(pivot);
   return pivot;
-}
-
-function buildDiningSet(g, item, mats) {
-  const top = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.045, item.d), mats.counterTop);
-  top.position.y = 0.74;
-  top.castShadow = true;
-  top.receiveShadow = true;
-  g.add(top);
-
-  for (const lx of [-item.w * 0.36, item.w * 0.36]) {
-    for (const lz of [-item.d * 0.38, item.d * 0.38]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.72, 10), mats.laminateSecondary);
-      leg.position.set(lx, 0.36, lz);
-      leg.castShadow = true;
-      g.add(leg);
-    }
-  }
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.07, 16), mats.brass);
-  bowl.position.set(0, 0.79, 0);
-  g.add(bowl);
-
-  // Warm linear pendant chandelier above dining table
-  for (const pz of [-0.36, 0.36]) {
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.92, 6), mats.metalDark);
-    cord.position.set(0, 2.42, pz);
-    g.add(cord);
-  }
-  const pendantBar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 1.08), mats.brass);
-  pendantBar.position.set(0, 1.96, 0);
-  const pendantGlow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 1.02), mats.footGlow);
-  pendantGlow.position.set(0, 1.93, 0);
-  g.add(pendantBar, pendantGlow);
-
-  const chairSpecs = [
-    [0.52, -0.35, -Math.PI / 2],
-    [0.52, 0.35, -Math.PI / 2],
-    [0, -0.82, 0],
-    [0, 0.82, Math.PI]
-  ];
-  for (const [cx, cz, ry] of chairSpecs) {
-    const ch = new THREE.Group();
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), mats.sofa);
-    s.position.y = 0.45;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.05), mats.sofa);
-    b.position.set(0, 0.68, -0.19);
-    const l = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.36), mats.laminateSecondary);
-    l.position.y = 0.21;
-    ch.add(s, b, l);
-    ch.position.set(cx, 0, cz);
-    ch.rotation.y = ry;
-    g.add(ch);
-  }
 }
 
 function buildCrockeryUnit(g, item, mats, addFootLight) {
@@ -540,24 +457,40 @@ function buildCrockeryUnit(g, item, mats, addFootLight) {
   const lower = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.84, item.d), mats.laminatePrimary);
   lower.position.y = 0.46;
   lower.castShadow = true;
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(item.w, 1.12, item.d - 0.02), mats.flutedGlass);
-  upper.position.y = 1.66;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.02, 1.14, item.d - 0.04), mats.metalDark);
-  frame.position.set(0, 1.66, -0.02);
-  g.add(lower, frame, upper);
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(item.w, 1.18, 0.02), mats.laminateSecondary);
+  backPanel.position.set(0, 1.63, -item.d / 2 + 0.015);
+  const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.02, 1.18, 0.02), mats.metalDark);
+  upperFrame.position.set(0, 1.63, item.d / 2 - 0.025);
+  const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.04, 1.12, 0.012), mats.flutedGlass);
+  upperGlass.position.set(0, 1.63, item.d / 2 - 0.005);
+  // Warm interior illuminated shelves & porcelain bowls
+  for (const sy of [1.26, 1.56, 1.86]) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.06, 0.02, item.d - 0.06), mats.laminatePrimary);
+    shelf.position.set(0, sy, 0);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.14, 0.01, 0.02), mats.footGlow);
+    led.position.set(0, sy - 0.014, -item.d / 2 + 0.05);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.06, 14), mats.ceramic);
+    plate.position.set((sy === 1.56 ? 0.35 : -0.35), sy + 0.04, 0);
+    g.add(shelf, led, plate);
+  }
+  for (const px of [-0.42, -0.04, 0.04, 0.42]) {
+    const pull = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.36, 0.02), mats.brass);
+    pull.position.set(px, 1.48, item.d / 2 + 0.012);
+    g.add(pull);
+  }
+  g.add(lower, backPanel, upperFrame, upperGlass);
 }
 
-function buildKitchenNorth(g, item, mats, addFootLight) {
+function buildKitchenNorth(g, item, mats, addFootLight, attachModel) {
   addFootLight(g, item.w, item.d, 0.012);
   const base = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.80, item.d - 0.02), mats.laminatePrimary);
   base.position.y = 0.44;
   base.castShadow = true;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.02, 0.04, item.d), mats.counterTop);
+  const top = new THREE.Mesh(new RoundedBoxGeometry(item.w + 0.02, 0.04, item.d, 2, 0.008), mats.counterTop);
   top.position.y = 0.85;
   top.receiveShadow = true;
   g.add(base, top);
 
-  // Fluted glass-profile upper shutters (client line 210) + warm task strip
   const upperCarcass = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.78, 0.34), mats.laminateSecondary);
   upperCarcass.position.set(0, 2.02, -item.d / 2 + 0.17);
   const shutter = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.04, 0.74, 0.025), mats.flutedGlass);
@@ -565,12 +498,10 @@ function buildKitchenNorth(g, item, mats, addFootLight) {
   const underGlow = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.1, 0.015, 0.03), mats.footGlow);
   underGlow.position.set(0, 1.62, -item.d / 2 + 0.25);
 
-  // Countertop coffee machine & ceramic canister
-  const espresso = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.30, 0.28), mats.metalDark);
-  espresso.position.set(-0.48, 1.02, -0.05);
-  const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), mats.ceramic);
-  canister.position.set(0.32, 0.95, -0.08);
-  g.add(upperCarcass, shutter, underGlow, espresso, canister);
+  // Real GLTF kettle & wooden bowl on kitchen quartz countertop
+  attachModel(g, DECOR_MODEL_IDS.kettle, { targetW: 0.24, targetH: 0.24, targetD: 0.22 }, [-0.45, 0.87, -0.05]);
+  attachModel(g, DECOR_MODEL_IDS.bowl, { targetW: 0.26, targetH: 0.08, targetD: 0.26 }, [0.35, 0.87, -0.06]);
+  g.add(upperCarcass, shutter, underGlow);
 }
 
 function buildKitchenEast(g, item, mats, addFootLight) {
@@ -578,10 +509,20 @@ function buildKitchenEast(g, item, mats, addFootLight) {
   const base = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.02, 0.80, item.d), mats.laminatePrimary);
   base.position.y = 0.44;
   base.castShadow = true;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.04, item.d), mats.counterTop);
+  const top = new THREE.Mesh(new RoundedBoxGeometry(item.w, 0.04, item.d, 2, 0.008), mats.counterTop);
   top.position.y = 0.85;
   top.receiveShadow = true;
   g.add(base, top);
+
+  // Gola horizontal shadow channel + vertical shutter reveals
+  const gola = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.025, item.d - 0.02), mats.brass);
+  gola.position.set(-item.w / 2 + 0.006, 0.79, 0);
+  g.add(gola);
+  for (let z = -0.75; z <= 0.75; z += 0.5) {
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.74, 0.008), mats.metalDark);
+    seam.position.set(-item.w / 2 + 0.008, 0.42, z);
+    g.add(seam);
+  }
 
   const sink = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.52), mats.chrome);
   sink.position.set(-0.02, 0.87, -0.78);
@@ -605,25 +546,29 @@ function buildKitchenSouth(g, item, mats, addFootLight) {
   addFootLight(g, item.w, item.d, 0.012);
   const base = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.80, item.d), mats.laminatePrimary);
   base.position.y = 0.44;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.04, item.d), mats.counterTop);
+  const top = new THREE.Mesh(new RoundedBoxGeometry(item.w, 0.04, item.d, 2, 0.008), mats.counterTop);
   top.position.y = 0.85;
   g.add(base, top);
 }
 
 function buildRefrigerator(g, item, mats) {
   const body = new THREE.Mesh(
-    new THREE.BoxGeometry(item.w, item.h, item.d),
-    new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.26, metalness: 0.72 })
+    new RoundedBoxGeometry(item.w, item.h, item.d, 2, 0.018),
+    new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.24, metalness: 0.74 })
   );
   body.position.y = item.h / 2;
   body.castShadow = true;
   const seam = new THREE.Mesh(new THREE.BoxGeometry(0.01, item.h - 0.1, 0.02), mats.metalDark);
   seam.position.set(0, item.h / 2, -item.d / 2 - 0.005);
-  g.add(body, seam);
+  const handleL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.75, 0.025), mats.chrome);
+  handleL.position.set(-0.04, 1.05, -item.d / 2 - 0.015);
+  const handleR = handleL.clone();
+  handleR.position.x = 0.04;
+  g.add(body, seam, handleL, handleR);
 }
 
 function buildAppliance(g, item, mats, kind) {
-  const body = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d), mats.ceramic);
+  const body = new THREE.Mesh(new RoundedBoxGeometry(item.w, item.h, item.d, 2, 0.015), mats.ceramic);
   body.position.y = item.h / 2;
   body.castShadow = true;
   g.add(body);
@@ -635,7 +580,7 @@ function buildAppliance(g, item, mats, kind) {
   }
 }
 
-function buildKingBed(g, item, mats, addFootLight) {
+function buildKingBed(g, item, mats, addFootLight, attachModel) {
   addFootLight(g, item.w - 0.1, item.d - 0.1, 0.015);
   const frame = new THREE.Mesh(new RoundedBoxGeometry(item.w, 0.30, item.d, 2, 0.02), mats.laminateSecondary);
   frame.position.y = 0.20;
@@ -651,21 +596,8 @@ function buildKingBed(g, item, mats, addFootLight) {
   g.add(frame, mattress, throwBlanket, headboard);
 
   for (const px of [-0.44, 0.44]) {
-    const pillow = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.14, 0.42, 3, 0.04), mats.bedLinen);
-    pillow.position.set(px, 0.62, -item.d / 2 + 0.34);
-    g.add(pillow);
+    attachModel(g, 'throw_pillows_01', { targetW: 0.82, targetH: 0.38, targetD: 0.50 }, [px, 0.56, -item.d / 2 + 0.34]);
   }
-}
-
-function buildNightstand(g, item, mats) {
-  const box = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d), mats.laminatePrimary);
-  box.position.y = item.h / 2;
-  box.castShadow = true;
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 12), mats.brass);
-  lampBase.position.y = item.h + 0.07;
-  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.14, 14), mats.footGlow);
-  shade.position.y = item.h + 0.18;
-  g.add(box, lampBase, shade);
 }
 
 function buildWindowSeat(g, item, mats, addFootLight) {
@@ -683,7 +615,6 @@ function buildWindowSeat(g, item, mats, addFootLight) {
   cushion.position.y = item.h + 0.03;
   g.add(cushion);
 
-  // 4 layered pillows matching WA0006.jpg
   for (const [pz, offX, mat] of [
     [-0.72, -0.05, mats.cushionAccent],
     [-0.54, 0.06, mats.bedLinen],
@@ -696,7 +627,6 @@ function buildWindowSeat(g, item, mats, addFootLight) {
     g.add(pil);
   }
 
-  // Overhead loft spanning above window seating with brass knobs (WA0006.jpg)
   const loft = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.62, item.d), mats.wardrobe);
   loft.position.y = 2.54;
   g.add(loft);
@@ -707,7 +637,7 @@ function buildWindowSeat(g, item, mats, addFootLight) {
   }
 }
 
-function buildTallCabinet(g, item, mats, hasOpenNiche) {
+function buildTallCabinet(g, item, mats, hasOpenNiche, attachModel) {
   if (!hasOpenNiche) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d), mats.wardrobe);
     box.position.y = item.h / 2;
@@ -715,7 +645,6 @@ function buildTallCabinet(g, item, mats, hasOpenNiche) {
     g.add(box);
     return;
   }
-  // Storage 01 w/ backlit open display shelves per WA0006.jpg
   const closedPart = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d * 0.62), mats.wardrobe);
   closedPart.position.set(0, item.h / 2, -item.d * 0.19);
   closedPart.castShadow = true;
@@ -733,14 +662,11 @@ function buildTallCabinet(g, item, mats, hasOpenNiche) {
     shelf.position.set(0, sy, item.d * 0.31);
     g.add(shelf);
   }
-  const idol = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 10), mats.brass);
-  idol.position.set(0.05, 1.34, item.d * 0.31);
-  const books = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.24), mats.cushionAccent);
-  books.position.set(0.05, 0.92, item.d * 0.31);
-  g.add(idol, books);
+  attachModel(g, DECOR_MODEL_IDS.brassVase, { targetW: 0.11, targetH: 0.22, targetD: 0.11 }, [0.06, 1.26, item.d * 0.31]);
+  attachModel(g, DECOR_MODEL_IDS.ceramicVase, { targetW: 0.12, targetH: 0.20, targetD: 0.12 }, [0.06, 0.84, item.d * 0.31]);
 }
 
-function buildMasterWardrobe(g, item, mats, addFootLight) {
+function buildMasterWardrobe(g, item, mats, addFootLight, attachModel) {
   addFootLight(g, item.w, item.d, 0.012);
   const body = new THREE.Mesh(new THREE.BoxGeometry(item.w, 2.22, item.d), mats.wardrobe);
   body.position.y = 1.15;
@@ -749,7 +675,6 @@ function buildMasterWardrobe(g, item, mats, addFootLight) {
   loft.position.set(0, 2.56, 0.72);
   g.add(body, loft);
 
-  // Vertical fluted timber accent trim at far edge (WA0003.jpg)
   for (let i = 0; i < 4; i++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.22, 0.02), mats.laminateSecondary);
     slat.position.set(-item.w / 2 - 0.005, 1.15, -item.d / 2 + 0.04 + i * 0.04);
@@ -762,7 +687,6 @@ function buildMasterWardrobe(g, item, mats, addFootLight) {
     g.add(handle);
   }
 
-  // Center illuminated open display niche w/ decor per WA0003.jpg
   const nichePanel = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.38, 0.38), mats.footGlow);
   nichePanel.position.set(-item.w / 2 - 0.005, 1.35, -0.45);
   g.add(nichePanel);
@@ -771,16 +695,13 @@ function buildMasterWardrobe(g, item, mats, addFootLight) {
     shelf.position.set(-item.w / 2 - 0.04, sy, -0.45);
     g.add(shelf);
   }
-  const buddha = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.16, 10), mats.brass);
-  buddha.position.set(-item.w / 2 - 0.06, 1.34, -0.45);
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10), mats.ceramic);
-  vase.position.set(-item.w / 2 - 0.06, 0.90, -0.45);
-  g.add(buddha, vase);
+  attachModel(g, DECOR_MODEL_IDS.brassVase, { targetW: 0.10, targetH: 0.22, targetD: 0.10 }, [-item.w / 2 - 0.05, 1.25, -0.45]);
+  attachModel(g, DECOR_MODEL_IDS.ceramicVase, { targetW: 0.10, targetH: 0.20, targetD: 0.10 }, [-item.w / 2 - 0.05, 0.83, -0.45]);
 }
 
-function buildWorkDesk(g, item, mats, isKids) {
+function buildWorkDesk(g, item, mats, isKids, attachModel) {
   const topMat = isKids ? mats.kidsWardrobe : mats.laminateSecondary;
-  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.038, item.d), topMat);
+  const deskTop = new THREE.Mesh(new RoundedBoxGeometry(item.w, 0.038, item.d, 2, 0.008), topMat);
   deskTop.position.y = item.h;
   deskTop.castShadow = true;
   g.add(deskTop);
@@ -789,25 +710,26 @@ function buildWorkDesk(g, item, mats, isKids) {
     leg.position.set(lx, item.h / 2, 0);
     g.add(leg);
   }
-  // Sleek laptop on desk
-  const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.22), mats.chrome);
-  laptop.position.set(0, item.h + 0.028, 0);
-  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.012), mats.tvScreen);
-  screen.position.set(0, item.h + 0.12, -0.10);
-  screen.rotation.x = -0.18;
-  g.add(laptop, screen);
 
-  const chair = new THREE.Group();
-  const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.44), mats.sofa);
-  cSeat.position.y = 0.46;
-  const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.05), mats.sofa);
-  cBack.position.set(0, 0.70, 0.20);
-  const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.22, 0.42, 10), mats.metalDark);
-  cStem.position.y = 0.21;
-  chair.add(cSeat, cBack, cStem);
-  chair.position.set(0, 0, isKids ? 0.42 : -0.42);
-  if (!isKids) chair.rotation.y = Math.PI;
-  g.add(chair);
+  // Real GLTF laptop + articulated desk lamp + ergonomic chair
+  attachModel(g, DECOR_MODEL_IDS.laptop, {
+    targetW: 0.36,
+    targetH: 0.26,
+    targetD: 0.28,
+    rotateY: isKids ? 0 : Math.PI
+  }, [0, item.h + 0.019, 0]);
+  attachModel(g, DECOR_MODEL_IDS.deskLamp, {
+    targetW: 0.18,
+    targetH: 0.44,
+    targetD: 0.28,
+    rotateY: -0.5
+  }, [item.w / 2 - 0.22, item.h + 0.019, isKids ? -0.10 : 0.10]);
+  attachModel(g, DECOR_MODEL_IDS.studyChair, {
+    targetW: 0.56,
+    targetH: 0.88,
+    targetD: 0.56,
+    rotateY: isKids ? Math.PI : 0
+  }, [0, 0, isKids ? 0.44 : -0.44]);
 
   if (isKids) {
     const glassBoard = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.1, 0.75, 0.02), mats.whiteGlass);
@@ -821,7 +743,6 @@ function buildMasterLeakageWallOptions(g, mats, dynamicRefs, isMobile = false) {
   const bronzeGroup = new THREE.Group();
   const backing = new THREE.Mesh(new RoundedBoxGeometry(0.92, 2.08, 0.03, 2, 0.015), mats.laminateSecondary);
   backing.position.set(0, 1.15, 0.02);
-  // Real-time planar Reflector tinted warm bronze for realistic room reflections
   const mirror = new Reflector(new THREE.PlaneGeometry(0.84, 1.98), {
     clipBias: 0.003,
     textureWidth: refSize,
@@ -830,6 +751,7 @@ function buildMasterLeakageWallOptions(g, mats, dynamicRefs, isMobile = false) {
   });
   mirror.rotation.y = Math.PI;
   mirror.position.set(0, 1.15, 0.002);
+  dynamicRefs.reflectors.push({ mesh: mirror, worldPos: new THREE.Vector3(5.55, 1.2, 4.38), maxDist: 5.5 });
   const halo = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.11, 0.012), mats.footGlow);
   halo.position.set(0, 1.15, 0.032);
   const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.22), mats.laminateSecondary);
@@ -858,12 +780,12 @@ function buildMasterLeakageWallOptions(g, mats, dynamicRefs, isMobile = false) {
 }
 
 function buildBathtub(g, item, mats) {
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d), mats.ceramic);
+  const apron = new THREE.Mesh(new RoundedBoxGeometry(item.w, item.h, item.d, 2, 0.02), mats.ceramic);
   apron.position.y = item.h / 2;
   apron.castShadow = true;
   const basin = new THREE.Mesh(
     new THREE.BoxGeometry(item.w - 0.14, 0.08, item.d - 0.14),
-    new THREE.MeshStandardMaterial({ color: 0xcbe3ea, roughness: 0.12 })
+    new THREE.MeshStandardMaterial({ color: 0xcbe3ea, roughness: 0.1 })
   );
   basin.position.y = item.h - 0.02;
   const mixer = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.04), mats.chrome);
@@ -873,7 +795,7 @@ function buildBathtub(g, item, mats) {
   g.add(apron, basin, mixer, glassDiv);
 }
 
-function buildBathVanity(g, item, mats, addFootLight, isMobile = false) {
+function buildBathVanity(g, item, mats, addFootLight, isMobile = false, dynamicRefs = null) {
   addFootLight(g, item.w, item.d, 0.15);
   const cab = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.56, item.d), mats.laminateSecondary);
   cab.position.y = 0.52;
@@ -890,6 +812,9 @@ function buildBathVanity(g, item, mats, addFootLight, isMobile = false) {
     textureHeight: refSize,
     color: 0xd9e4e8
   });
+  if (dynamicRefs) {
+    dynamicRefs.reflectors.push({ mesh: mirror, worldPos: new THREE.Vector3(item.x, 1.5, item.z), maxDist: 4.0 });
+  }
   if (isHoriz) {
     mirror.rotation.y = Math.PI;
     mirror.position.set(0, 1.52, item.d / 2 - 0.025);
@@ -908,7 +833,7 @@ function buildBathVanity(g, item, mats, addFootLight, isMobile = false) {
 function buildWC(g, mats) {
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.40, 14), mats.ceramic);
   bowl.position.set(0, 0.22, 0.06);
-  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.18), mats.ceramic);
+  const tank = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.38, 0.18, 2, 0.02), mats.ceramic);
   tank.position.set(0, 0.58, -0.18);
   const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 14), mats.ceramic);
   seat.position.set(0, 0.43, 0.06);
@@ -928,9 +853,9 @@ function buildBunkBed(g, item, mats, addFootLight) {
   for (const by of [0.38, 1.36]) {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.04, 0.08, item.d - 0.04), mats.laminateSecondary);
     deck.position.y = by;
-    const mat = new THREE.Mesh(new THREE.BoxGeometry(item.w - 0.12, 0.15, item.d - 0.12), mats.bedLinen);
+    const mat = new THREE.Mesh(new RoundedBoxGeometry(item.w - 0.12, 0.15, item.d - 0.12, 3, 0.03), mats.bedLinen);
     mat.position.y = by + 0.11;
-    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.52), mats.cushionAccent);
+    const pillow = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.10, 0.52, 3, 0.03), mats.cushionAccent);
     pillow.position.set(-item.w / 2 + 0.28, by + 0.22, 0);
     g.add(deck, mat, pillow);
   }
@@ -941,7 +866,7 @@ function buildBunkBed(g, item, mats, addFootLight) {
   g.add(rail, ladder);
 }
 
-function buildBookshelf(g, item, mats) {
+function buildBookshelf(g, item, mats, attachModel) {
   const back = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, 0.025), mats.kidsWardrobe);
   back.position.set(0, item.h / 2, -item.d / 2 + 0.012);
   g.add(back);
@@ -950,17 +875,26 @@ function buildBookshelf(g, item, mats) {
     side.position.set(sx, item.h / 2, 0);
     g.add(side);
   }
+  const spinePalette = [0x4c6b5a, 0xa86b4c, 0x3b4d63, 0xc7a87c, 0x7c4f44];
   for (let i = 0; i < 5; i++) {
     const sy = 0.22 + i * 0.38;
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.025, item.d), mats.laminatePrimary);
     shelf.position.set(0, sy, 0);
     g.add(shelf);
     if (i > 0 && i < 4) {
-      const books = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.18), mats.cushionAccent);
-      books.position.set(i % 2 === 0 ? -0.15 : 0.15, sy + 0.12, 0);
-      g.add(books);
+      const startX = i % 2 === 0 ? -0.24 : 0.05;
+      for (let b = 0; b < 5; b++) {
+        const bh = 0.19 + ((b * 7 + i * 3) % 4) * 0.022;
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(0.032, bh, 0.18),
+          new THREE.MeshStandardMaterial({ color: spinePalette[(b + i) % spinePalette.length], roughness: 0.72 })
+        );
+        book.position.set(startX + b * 0.036, sy + bh / 2 + 0.012, 0.01);
+        g.add(book);
+      }
     }
   }
+  attachModel(g, 'potted_plant_04', { targetW: 0.18, targetH: 0.26, targetD: 0.18 }, [-0.15, 1.38, 0]);
 }
 
 function buildKidsWardrobeWithPiano(g, item, mats, addFootLight) {
@@ -983,45 +917,25 @@ function buildKidsWardrobeWithPiano(g, item, mats, addFootLight) {
   g.add(pianoTray, keys, stool);
 }
 
-function addDecorativeProps(root, mats) {
-  // Multi-branch indoor & terrace potted plants with contact shadows (WA0004/WA0010/WA0011 greenery)
-  const potGeo = new THREE.CylinderGeometry(0.15, 0.10, 0.28, 14);
-  const stemGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.34, 6);
-  const leafClusterGeo = new THREE.SphereGeometry(0.14, 10, 8);
+function addGltfPlants(root, mats, addContactShadow, attachModel) {
   const spots = [
-    [2.65, 10.65],
-    [2.65, 12.75],
-    [0.95, 5.45],
-    [0.95, 6.65],
-    [9.25, 10.35],
-    [6.55, 12.95]
+    { pos: [2.65, 10.65], model: 'potted_plant_01', size: [0.48, 1.15, 0.48] },
+    { pos: [2.65, 12.75], model: 'potted_plant_02', size: [0.46, 0.55, 0.46] },
+    { pos: [0.95, 5.45], model: 'potted_plant_01', size: [0.44, 1.05, 0.44] },
+    { pos: [0.95, 6.65], model: 'calathea_orbifolia_01', size: [0.42, 0.36, 0.42] },
+    { pos: [9.25, 10.35], model: 'potted_plant_02', size: [0.40, 0.48, 0.40] },
+    { pos: [6.55, 12.95], model: 'potted_plant_01', size: [0.46, 1.10, 0.46] }
   ];
-  for (const [px, pz] of spots) {
-    const plant = new THREE.Group();
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), mats.contactShadow);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.012;
-    const pot = new THREE.Mesh(potGeo, mats.pot);
-    pot.position.y = 0.14;
-    pot.castShadow = true;
-    plant.add(shadow, pot);
-
-    const branches = [
-      [0, 0.46, 0, 1.15, mats.leaf],
-      [-0.10, 0.40, 0.08, 0.88, mats.leafLight],
-      [0.11, 0.42, -0.07, 0.92, mats.leaf],
-      [0.02, 0.56, 0.04, 0.78, mats.leafLight]
-    ];
-    for (const [bx, by, bz, sc, leafMat] of branches) {
-      const stem = new THREE.Mesh(stemGeo, mats.laminateSecondary);
-      stem.position.set(bx * 0.5, by - 0.14, bz * 0.5);
-      const crown = new THREE.Mesh(leafClusterGeo, leafMat);
-      crown.scale.set(sc, sc * 0.85, sc);
-      crown.position.set(bx, by, bz);
-      crown.castShadow = true;
-      plant.add(stem, crown);
-    }
-    plant.position.set(px, 0, pz);
-    root.add(plant);
+  for (const sp of spots) {
+    const g = new THREE.Group();
+    g.position.set(sp.pos[0], 0, sp.pos[1]);
+    addContactShadow(g, 0.45, 0.45);
+    attachModel(g, sp.model, {
+      targetW: sp.size[0],
+      targetH: sp.size[1],
+      targetD: sp.size[2],
+      fitMode: 'uniform'
+    });
+    root.add(g);
   }
 }

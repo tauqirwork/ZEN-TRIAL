@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DECOR_MODEL_IDS } from './assetCatalog.js';
+import { instantiateFittedModel } from './modelLoader.js';
 import { createOutdoorBackdropTexture, createSkyDomeTexture } from './textures.js';
 
 /**
@@ -83,12 +85,12 @@ export function buildArchitecture(layout, materials) {
 
   // Kids curved terrace floor extension + patterned outdoor tile inlay (WA0010.jpg)
   const arcFloorShape = new THREE.Shape();
-  arcFloorShape.absarc(0, 0, 0.52, -Math.PI / 2, Math.PI / 2, false);
+  arcFloorShape.absarc(0, 0, 0.62, -Math.PI / 2, Math.PI / 2, false);
   const arcFloorGeo = new THREE.ExtrudeGeometry(arcFloorShape, { depth: 0.02, bevelEnabled: false });
   arcFloorGeo.rotateX(Math.PI / 2);
   arcFloorGeo.rotateY(Math.PI);
   const arcFloor = new THREE.Mesh(arcFloorGeo, materials.floors.terracotta_tile);
-  arcFloor.position.set(0.38, 0.005, 6.044);
+  arcFloor.position.set(0.42, 0.005, 6.044);
   arcFloor.receiveShadow = true;
   root.add(arcFloor);
 
@@ -164,10 +166,11 @@ export function buildArchitecture(layout, materials) {
     mesh.receiveShadow = true;
     root.add(mesh);
 
-    // Subtle recessed architectural skirting trim & soft wall-floor ambient occlusion strip
+    // Molded architectural skirting trim & soft wall-floor ambient occlusion strip
     if (wall.type !== 'parapet') {
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.012, 0.08, d + 0.012), materials.wall);
-      skirt.position.set(cx, 0.04, cz);
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.018, 0.09, d + 0.018), materials.laminatePrimary);
+      skirt.position.set(cx, 0.045, cz);
+      skirt.receiveShadow = true;
       root.add(skirt);
 
       const aoSpan = Math.max(w, d);
@@ -263,13 +266,17 @@ export function buildArchitecture(layout, materials) {
   acGrille.position.set(6.645, 2.62, 11.98);
   root.add(acBulkhead, acGrille);
 
-  // 6. False Ceiling + Warm Cove Lighting + Ceiling Fans
-  buildCeilings(layout, ceilingGroup, materials);
+  // 6. Wall light switches & sockets (realistic residential details)
+  addWallSwitchesAndOutlets(root, materials);
+
+  // 7. False Ceiling + Warm Cove Lighting + GLTF Ceiling Fans
+  const fanAnchors = buildCeilings(layout, ceilingGroup, materials);
   root.add(ceilingGroup);
 
   return {
     archGroup: root,
-    ceilingGroup
+    ceilingGroup,
+    fanAnchors
   };
 }
 
@@ -366,9 +373,17 @@ function buildDoorAssembly(wall, op, materials) {
   const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, op.height - 0.04, 0.038), materials.doorLaminate);
   leaf.castShadow = true;
 
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.024, 0.09), materials.brass);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.022, 0.09), materials.brass);
   handle.position.set(leafW * 0.4, 1.0, 0);
-  leaf.add(handle);
+  const escutcheon = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.046, 12), materials.brass);
+  escutcheon.rotation.x = Math.PI / 2;
+  escutcheon.position.set(leafW * 0.43, 1.0, 0);
+  leaf.add(handle, escutcheon);
+  for (const hy of [0.35, 1.05, 1.75]) {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 8), materials.brass);
+    hinge.position.set(-leafW / 2 + 0.005, hy - op.height / 2, 0);
+    leaf.add(hinge);
+  }
 
   if (isVerticalWall) {
     const hingeEnd = op.hinge === 'top' ? -1 : 1;
@@ -479,6 +494,7 @@ function buildWindowAssembly(wall, op, materials) {
 
 function buildCeilings(layout, ceilingGroup, materials) {
   const H = layout.dimensionsSummary.ceilingHeightM;
+  const fanAnchors = [];
   for (const room of layout.rooms) {
     if (room.isOutdoor) continue;
     const { x1, z1, x2, z2 } = room.bounds;
@@ -507,12 +523,21 @@ function buildCeilings(layout, ceilingGroup, materials) {
     }
 
     if (['living_room', 'master_bedroom', 'guest_bedroom'].includes(room.id)) {
-      const fan = buildCeilingFan(materials.brass);
-      fan.position.set(cx, H - 0.08, cz);
-      ceilingGroup.add(fan);
+      const fanSlot = new THREE.Group();
+      fanSlot.position.set(cx, H - 0.07, cz);
+      ceilingGroup.add(fanSlot);
+      fanAnchors.push(fanSlot);
+      instantiateFittedModel(DECOR_MODEL_IDS.ceilingFan, {
+        targetW: 1.24,
+        targetH: 0.44,
+        targetD: 1.24,
+        hangFromTop: true
+      }).then((fanModel) => {
+        if (fanModel) fanSlot.add(fanModel);
+        else fanSlot.add(buildCeilingFan(materials.brass));
+      });
     }
 
-    // Recessed architectural pot downlights in ceiling
     const potOffsets = w > 2.2 && d > 2.2
       ? [[-w * 0.26, -d * 0.26], [w * 0.26, -d * 0.26], [-w * 0.26, d * 0.26], [w * 0.26, d * 0.26]]
       : [[0, -d * 0.22], [0, d * 0.22]];
@@ -534,6 +559,38 @@ function buildCeilings(layout, ceilingGroup, materials) {
     beam.position.set(4.15, H - 0.05, 10.6 + i * 0.72);
     beam.castShadow = true;
     ceilingGroup.add(beam);
+  }
+  return fanAnchors;
+}
+
+function addWallSwitchesAndOutlets(root, materials) {
+  // Modular switch plates beside doorways & bedsides
+  const placements = [
+    [11.83, 1.22, 12.28, -Math.PI / 2, 3], // Main entrance switchboard
+    [6.345, 1.22, 11.02, Math.PI / 2, 3],  // Living terrace switchboard
+    [9.08, 1.22, 7.36, Math.PI / 2, 2],    // Kitchen entry switchboard
+    [6.18, 1.22, 4.435, Math.PI, 3],       // Master bedroom door switch
+    [3.92, 0.65, 0.188, 0, 2],             // Master bedside left socket/switch
+    [6.28, 0.65, 0.188, 0, 2],             // Master bedside right socket/switch
+    [6.14, 1.22, 6.55, -Math.PI / 2, 2],   // Kids bedroom door switch
+    [7.405, 1.22, 3.16, Math.PI / 2, 2]    // Master bath switch
+  ];
+  for (const [x, y, z, ry, gang] of placements) {
+    const plate = new THREE.Group();
+    const w = 0.04 + gang * 0.026;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.085, 0.012), materials.switchPlate);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, 0.093, 0.006), materials.brass);
+    trim.position.z = -0.004;
+    plate.add(trim, base);
+    for (let i = 0; i < gang; i++) {
+      const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.036, 0.008), materials.switchPlate);
+      rocker.position.set(-w / 2 + 0.026 + i * 0.026, 0, 0.006);
+      rocker.rotation.x = 0.08;
+      plate.add(rocker);
+    }
+    plate.position.set(x, y, z);
+    plate.rotation.y = ry;
+    root.add(plate);
   }
 }
 
