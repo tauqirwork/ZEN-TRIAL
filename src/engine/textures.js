@@ -417,3 +417,69 @@ export function createFamilyPhotoTexture(variant = 0) {
   textureCache.set(key, tex);
   return tex;
 }
+
+export function createWallPlasterBumpMap() {
+  const key = 'wall_plaster_bump';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const [c, ctx] = makeCanvas(256, 256);
+  const img = ctx.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = 122 + ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 18;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, n));
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = finalizeTexture(c, 6, 3, false);
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function createContactShadowTexture() {
+  const key = 'contact_shadow_radial';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const [c, ctx] = makeCanvas(256, 256);
+  const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+  grad.addColorStop(0, 'rgba(12, 10, 8, 0.72)');
+  grad.addColorStop(0.55, 'rgba(12, 10, 8, 0.34)');
+  grad.addColorStop(1, 'rgba(12, 10, 8, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function createWallAOStripTexture() {
+  const key = 'wall_ao_strip';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const [c, ctx] = makeCanvas(32, 128);
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, 'rgba(14, 12, 10, 0.45)');
+  grad.addColorStop(0.35, 'rgba(14, 12, 10, 0.14)');
+  grad.addColorStop(1, 'rgba(14, 12, 10, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+export function createSkyDomeTexture() {
+  const key = 'sky_dome_grad';
+  if (textureCache.has(key)) return textureCache.get(key);
+  const [c, ctx] = makeCanvas(512, 256);
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#6a9fd0');
+  grad.addColorStop(0.45, '#b6d5eb');
+  grad.addColorStop(0.62, '#f5ece0');
+  grad.addColorStop(0.76, '#909c86');
+  grad.addColorStop(1, '#38403c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(key, tex);
+  return tex;
+}

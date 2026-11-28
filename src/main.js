@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import './styles/main.css';
 import { DESIGN_THEMES } from './data/themes.js';
 import { buildArchitecture } from './engine/buildArchitecture.js';
@@ -35,10 +39,22 @@ async function init() {
   // Environment reflection map for bronze mirror, fluted glass, polished marble & brass
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.52;
+  scene.environmentIntensity = 0.56;
 
   // 56° natural architectural focal length (minimizes perspective distortion)
   const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 120);
+
+  // Photographic post-processing pipeline: RenderPass + subtle warm Bloom + ACES OutputPass
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    isMobile ? 0.14 : 0.2,
+    0.45,
+    0.91
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
 
   const state = {
     themeId: 'modern_luxury',
@@ -53,7 +69,7 @@ async function init() {
   // Single-build geometry + reactive PBR material registry for instant zero-reload theme switching
   const materials = createMaterialRegistry(DESIGN_THEMES[state.themeId]);
   const archResult = buildArchitecture(layout, materials);
-  const furnResult = buildFurniture(layout, materials, state.options);
+  const furnResult = buildFurniture(layout, materials, state.options, isMobile);
   scene.add(archResult.archGroup);
   scene.add(furnResult.furnitureGroup);
 
@@ -96,7 +112,6 @@ async function init() {
     },
     onChangeTheme: (themeId) => {
       state.themeId = themeId;
-      // Instant live material swap — no geometry rebuild, no app reload
       applyThemeToMaterials(materials, DESIGN_THEMES[themeId]);
     },
     onOptionChange: (key, val) => {
@@ -116,7 +131,7 @@ async function init() {
       nav.toggleTour();
     },
     onSnapshot: () => {
-      renderer.render(scene, camera);
+      composer.render();
       const room = nav.getActiveRoom()?.id || nav.mode;
       const a = document.createElement('a');
       a.href = canvas.toDataURL('image/png');
@@ -150,8 +165,11 @@ async function init() {
   const initialRoom = params.get('room') || 'living_room';
   const cleanUi = params.get('clean') === '1';
   if (cleanUi) {
-    document.querySelectorAll('.hud-topbar, .room-bar, .design-drawer, .minimap-card, .controls-hint, .touch-controls')
-      .forEach((el) => { el.style.display = 'none'; });
+    document
+      .querySelectorAll('.hud-topbar, .room-bar, .design-drawer, .minimap-card, .controls-hint, .touch-controls')
+      .forEach((el) => {
+        el.style.display = 'none';
+      });
   }
   nav.flyToRoom(initialRoom, cleanUi);
 
@@ -159,6 +177,8 @@ async function init() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    bloomPass.setSize(window.innerWidth, window.innerHeight);
   });
 
   const clock = new THREE.Clock();
@@ -182,7 +202,7 @@ async function init() {
     }
 
     minimap.render(nav.fpPos, nav.yaw, activeRoom?.id || null);
-    renderer.render(scene, camera);
+    composer.render();
   }
 
   animate();

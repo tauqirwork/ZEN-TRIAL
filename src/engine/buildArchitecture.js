@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createOutdoorBackdropTexture } from './textures.js';
+import { createOutdoorBackdropTexture, createSkyDomeTexture } from './textures.js';
 
 /**
  * Builds the structural architecture (floors, walls, curved terrace bay,
@@ -32,6 +32,14 @@ export function buildArchitecture(layout, materials) {
   groundPlane.rotation.x = -Math.PI / 2;
   groundPlane.position.set(6.2, -0.22, 6.9);
   root.add(groundPlane);
+
+  // Atmospheric gradient sky dome for realistic window/terrace horizon
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(52, 24, 16),
+    new THREE.MeshBasicMaterial({ map: createSkyDomeTexture(), side: THREE.BackSide, fog: false })
+  );
+  skyDome.position.set(6.2, 1.5, 6.9);
+  root.add(skyDome);
 
   // Subtle daylight backdrop vistas outside west/south windows & terraces (WA0006/WA0010/WA0011)
   const vistaMat = new THREE.MeshBasicMaterial({
@@ -156,11 +164,22 @@ export function buildArchitecture(layout, materials) {
     mesh.receiveShadow = true;
     root.add(mesh);
 
-    // Subtle recessed architectural skirting trim along interior/exterior full walls
+    // Subtle recessed architectural skirting trim & soft wall-floor ambient occlusion strip
     if (wall.type !== 'parapet') {
       const skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.012, 0.08, d + 0.012), materials.wall);
       skirt.position.set(cx, 0.04, cz);
       root.add(skirt);
+
+      const aoSpan = Math.max(w, d);
+      const aoDepth = Math.min(w, d) + 0.36;
+      const aoPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(w > d ? aoSpan : aoDepth, w > d ? aoDepth : aoSpan),
+        materials.wallAO
+      );
+      aoPlane.rotation.x = -Math.PI / 2;
+      if (d > w) aoPlane.rotation.z = Math.PI / 2;
+      aoPlane.position.set(cx, 0.012, cz);
+      root.add(aoPlane);
     }
 
     if (wall.type === 'parapet') {
@@ -327,25 +346,16 @@ function buildDoorAssembly(wall, op, materials) {
     g.add(rod);
 
     for (const side of [-1, 1]) {
-      const curtUpper = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.09, 0.055, op.height * 0.56, 12),
-        materials.curtain
-      );
-      curtUpper.position.set(
-        cx + (isVerticalWall ? 0.14 : side * (span / 2 + 0.02)),
-        op.height * 0.72,
-        cz + (isVerticalWall ? side * (span / 2 + 0.02) : 0.14)
-      );
-      const curtLower = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.055, 0.12, op.height * 0.44, 12),
-        materials.curtain
-      );
-      curtLower.position.set(
-        curtUpper.position.x,
-        op.height * 0.22,
-        curtUpper.position.z
-      );
-      g.add(curtUpper, curtLower);
+      const curtGeo = createPleatedCurtainGeometry(0.32, op.height + 0.06, 6);
+      const curt = new THREE.Mesh(curtGeo, materials.curtain);
+      curt.castShadow = true;
+      if (isVerticalWall) {
+        curt.rotation.y = Math.PI / 2;
+        curt.position.set(cx + 0.14, (op.height + 0.06) / 2, cz + side * (span / 2 + 0.02));
+      } else {
+        curt.position.set(cx + side * (span / 2 + 0.02), (op.height + 0.06) / 2, cz + 0.14);
+      }
+      g.add(curt);
     }
     return g;
   }
@@ -501,6 +511,18 @@ function buildCeilings(layout, ceilingGroup, materials) {
       fan.position.set(cx, H - 0.08, cz);
       ceilingGroup.add(fan);
     }
+
+    // Recessed architectural pot downlights in ceiling
+    const potOffsets = w > 2.2 && d > 2.2
+      ? [[-w * 0.26, -d * 0.26], [w * 0.26, -d * 0.26], [-w * 0.26, d * 0.26], [w * 0.26, d * 0.26]]
+      : [[0, -d * 0.22], [0, d * 0.22]];
+    for (const [ox, oz] of potOffsets) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 14), materials.metalDark);
+      ring.position.set(cx + ox, H - 0.008, cz + oz);
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 12), materials.footGlow);
+      bulb.position.set(cx + ox, H - 0.011, cz + oz);
+      ceilingGroup.add(ring, bulb);
+    }
   }
 
   const corrSlab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 5.4), materials.ceiling);
@@ -530,4 +552,21 @@ function buildCeilingFan(brassMat) {
     g.add(blade);
   }
   return g;
+}
+
+function createPleatedCurtainGeometry(width, height, pleats = 6) {
+  const geo = new THREE.PlaneGeometry(width, height, pleats * 6, 8);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const t = (x + width / 2) / width;
+    const ny = (y + height / 2) / height; // 0 bottom, 1 top
+    const pinch = 0.72 + 0.28 * Math.abs(ny - 0.42);
+    const zWave = Math.sin(t * Math.PI * pleats * 2) * 0.042 * (1.2 - ny * 0.35);
+    pos.setX(i, x * pinch);
+    pos.setZ(i, zWave);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
