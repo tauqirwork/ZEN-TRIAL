@@ -20,6 +20,7 @@ async function init() {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: !isMobile,
+    preserveDrawingBuffer: true,
     powerPreference: 'high-performance'
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
@@ -114,6 +115,16 @@ async function init() {
       if (recorder.isRecording) recorder.stop();
       nav.toggleTour();
     },
+    onSnapshot: () => {
+      renderer.render(scene, camera);
+      const room = nav.getActiveRoom()?.id || nav.mode;
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `Flat-601-${room}-${state.themeId}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    },
     onToggleRecord: () => {
       if (recorder.isRecording) {
         recorder.stop();
@@ -135,7 +146,14 @@ async function init() {
     onJoystick: (x, y) => nav.setJoystick(x, y)
   });
 
-  nav.flyToRoom('living_room');
+  const params = new URLSearchParams(window.location.search);
+  const initialRoom = params.get('room') || 'living_room';
+  const cleanUi = params.get('clean') === '1';
+  if (cleanUi) {
+    document.querySelectorAll('.hud-topbar, .room-bar, .design-drawer, .minimap-card, .controls-hint, .touch-controls')
+      .forEach((el) => { el.style.display = 'none'; });
+  }
+  nav.flyToRoom(initialRoom, cleanUi);
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;

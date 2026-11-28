@@ -65,7 +65,8 @@ export function setupHud(layout, state, callbacks) {
   bindSeg('ctrl-partition', (val) => callbacks.onOptionChange('partition', val));
   bindSeg('ctrl-lighting', (val) => callbacks.onChangeLighting(val));
 
-  // 5. Guided Tour, 1-Click Video Recorder & Panel Toggle
+  // 5. Guided Tour, 1-Click Snapshot, Video Recorder & Panel Toggle
+  document.getElementById('btn-snapshot').addEventListener('click', () => callbacks.onSnapshot());
   document.getElementById('btn-record').addEventListener('click', () => callbacks.onToggleRecord());
   document.getElementById('btn-tour').addEventListener('click', () => callbacks.onToggleTour());
   document.getElementById('btn-panel-toggle').addEventListener('click', () => {

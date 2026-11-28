@@ -230,7 +230,7 @@ export class NavigationController {
     this.tween = null;
   }
 
-  flyToRoom(roomId) {
+  flyToRoom(roomId, immediate = false) {
     const room = this.layout.rooms.find((r) => r.id === roomId);
     if (!room) return;
     if (this.mode !== 'firstperson') {
@@ -243,16 +243,24 @@ export class NavigationController {
     const targetPitch = Math.asin(THREE.MathUtils.clamp(targetVec.y, -0.9, 0.9));
 
     const safe = this._resolveCollision(tx, tz);
-    this.tween = {
-      startPos: this.fpPos.clone(),
-      endPos: new THREE.Vector3(safe.x, EYE_HEIGHT, safe.z),
-      startYaw: this.yaw,
-      endYaw: targetYaw,
-      startPitch: this.pitch,
-      endPitch: targetPitch,
-      t: 0,
-      duration: 1.05
-    };
+    if (immediate) {
+      this.fpPos.set(safe.x, EYE_HEIGHT, safe.z);
+      this.yaw = targetYaw;
+      this.pitch = targetPitch;
+      this.tween = null;
+      this._syncCameraImmediate();
+    } else {
+      this.tween = {
+        startPos: this.fpPos.clone(),
+        endPos: new THREE.Vector3(safe.x, EYE_HEIGHT, safe.z),
+        startYaw: this.yaw,
+        endYaw: targetYaw,
+        startPitch: this.pitch,
+        endPitch: targetPitch,
+        t: 0,
+        duration: 1.05
+      };
+    }
     this.onStateChange?.({ roomId: room.id });
   }
 
